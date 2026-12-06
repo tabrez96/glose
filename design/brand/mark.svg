@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Glose mark</title>
+  <path d="M14 8h36a10 10 0 0 1 10 10v22a10 10 0 0 1-10 10H30l-12 10v-10h-4A10 10 0 0 1 4 40V18A10 10 0 0 1 14 8z" fill="#1D2B4F" stroke="#FBF8F3" stroke-width="1.5"/>
+  <rect x="13" y="19" width="38" height="5" rx="2.5" fill="#FFFFFF" opacity="0.55"/>
+  <rect x="13" y="28" width="12" height="5" rx="2.5" fill="#FFFFFF" opacity="0.55"/>
+  <rect x="28" y="26" width="23" height="9" rx="3" fill="#F2B544"/>
+  <rect x="13" y="38" width="26" height="5" rx="2.5" fill="#FFFFFF" opacity="0.55"/>
+</svg>
