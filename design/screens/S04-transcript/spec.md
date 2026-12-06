@@ -15,6 +15,7 @@ size: 390x844
 - Overflow: Edit details, Name speakers (S08), Export text ("Name (role): text"), Delete recording.
 
 ## States
+- Dark (states/dark.html): follows the phone's dark setting. Player Pause icon made smaller.
 - Ready (screen.html).
 - Transcribing (states/transcribing.html): progress, time left, first segments as they arrive; audio can be played; Send to AI disabled.
 - Failed (states/error.html): recording safe, "Try again", battery-settings tip.
@@ -26,3 +27,4 @@ size: 390x844
 
 ## Change log
 - First version, from the approved brief.
+- Dark state added; player Pause icon reduced (owner feedback).

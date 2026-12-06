@@ -23,3 +23,4 @@ size: 390x844
 
 ## Change log
 - First version, from the approved brief.
+- New mark (waveform with highlighter) replaces the speech bubble (owner feedback).

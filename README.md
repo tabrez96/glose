@@ -68,6 +68,12 @@ See and forget the people whose voices Glose knows
 Start and stop recording in one tap from outside the app
 
 ![S10 Tile and widget](design/screens/S10-tile-and-widget/screen.png)
+
+### S11 · Nothing Phone widget
+
+One-tap recording from the home screen of a Nothing phone, in Nothing's style
+
+![S11 Nothing Phone widget](design/screens/S11-nothing-widget/screen.png)
 <!-- /about -->
 
 ## Development

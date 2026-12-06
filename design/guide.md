@@ -4,15 +4,16 @@
 1. Install Glose on your Android phone and open it. Read the reminder about asking people before you record them, and tap "I understand, continue" (S01).
 2. Allow Glose to use the microphone when your phone asks (S01).
 3. Choose a speech model: Base is faster, Small is more accurate with accents and specialist words. It downloads once over Wi-Fi (S01).
-4. Optional: add the Glose tile to Quick Settings or the widget to your home screen so you can record with one tap (S10).
+4. Optional: add the Glose tile to Quick Settings, or a Glose widget to your home screen, so you can record with one tap (S10). On a Nothing phone you can pick the Nothing-style widget instead (S11).
 5. Optional: in Settings, add words you expect to hear, such as names and specialist terms, so Glose writes them correctly (S07).
 
 ## How to use it
 **Record a conversation**
-1. Tap Record on Recordings (S02), or the Glose tile or widget (S10).
+1. Tap Record on Recordings (S02), or the Glose tile or widget (S10, S11).
 2. If the reminder appears, check everyone has agreed, then tap "Yes, start recording" (S03).
-3. Optionally type what the conversation is about, choose a mode (Learn explains the jargon, Meeting lists decisions and actions) and add words to listen for (S03).
-4. Tap the square to stop. Glose writes the transcript in the background; the recording shows "Transcribing" on Recordings (S02). If a phone call comes in, recording pauses and you can resume after (S03).
+3. Recording starts straight away and a notification shows the time, with Pause and Stop, even when the screen is off (S03).
+4. Optionally type what the conversation is about, choose a mode (Learn explains the jargon, Meeting lists decisions and actions) and add words to listen for (S03).
+5. Tap the square to stop. Glose writes the transcript in the background; the recording shows "Transcribing" on Recordings (S02). If a phone call comes in, recording pauses and you can resume after (S03).
 
 **Read, listen and name speakers**
 1. Tap a recording to open its transcript (S04). Tap any line to hear it.

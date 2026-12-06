@@ -14,6 +14,7 @@ size: 390x844
 - Bottom navigation: Recordings (S02), People (S09), Settings (S07).
 
 ## States
+- Dark (states/dark.html): follows the phone's dark setting.
 - Main (screen.html): four recordings in different states.
 - Empty (states/empty.html): mark, first-recording invitation, mention of the Quick Settings tile.
 - Loading: list skeleton for under 300 ms; normally not seen (local data).
@@ -23,3 +24,4 @@ size: 390x844
 
 ## Change log
 - First version, from the approved brief.
+- Dark state added (owner feedback: themes follow the device); new mark in the empty state.
