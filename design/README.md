@@ -8,13 +8,13 @@ Status: **draft** (UX not approved yet), **approved**, **building** (a ticket fo
 
 | ID | Screen | Status | Purpose | Tickets | Updated |
 | --- | --- | --- | --- | --- | --- |
-| S01 | [Welcome](screens/S01-welcome/screen.html) (+2 states) · [spec](screens/S01-welcome/spec.md) | draft | Learn what Glose does, accept the recording-consent reminder, allow the microphone and download a speech model | none yet |  |
-| S02 | [Recordings](screens/S02-recordings/screen.html) (+1 states) · [spec](screens/S02-recordings/spec.md) | draft | See every recording, its status, and start a new one | none yet |  |
-| S03 | [Recording](screens/S03-recording/screen.html) (+2 states) · [spec](screens/S03-recording/spec.md) | draft | Record a conversation and tell Glose what it is about | none yet |  |
-| S04 | [Transcript](screens/S04-transcript/screen.html) (+3 states) · [spec](screens/S04-transcript/spec.md) | draft | Read the transcript, listen to any part of it, fix speakers and send it to an AI | none yet |  |
-| S05 | [Send to AI](screens/S05-send-to-ai/screen.html) (+1 states) · [spec](screens/S05-send-to-ai/spec.md) | draft | Build the request for an AI and share or copy it | none yet |  |
-| S06 | [Mode Editor](screens/S06-mode-editor/screen.html) · [spec](screens/S06-mode-editor/spec.md) | draft |  | none yet |  |
-| S07 | [Settings](screens/S07-settings/screen.html) · [spec](screens/S07-settings/spec.md) | draft | Manage modes, speech model, vocabulary, recording and privacy | none yet |  |
-| S08 | [Name speakers](screens/S08-speakers/screen.html) (+1 states) · [spec](screens/S08-speakers/spec.md) | draft | Tell Glose who each new voice is | none yet |  |
-| S09 | [People](screens/S09-people/screen.html) (+2 states) · [spec](screens/S09-people/spec.md) | draft | See and forget the people whose voices Glose knows | none yet |  |
-| S10 | [Tile and widget](screens/S10-tile-and-widget/screen.html) · [spec](screens/S10-tile-and-widget/spec.md) | draft | Start and stop recording in one tap from outside the app | none yet |  |
+| S01 | [Welcome](screens/S01-welcome/screen.html) (+2 states) · [spec](screens/S01-welcome/spec.md) | draft | Learn what Glose does, accept the recording-consent reminder, allow the microphone and download a speech model | none yet | 2026-12-06 |
+| S02 | [Recordings](screens/S02-recordings/screen.html) (+1 states) · [spec](screens/S02-recordings/spec.md) | draft | See every recording, its status, and start a new one | none yet | 2026-12-06 |
+| S03 | [Recording](screens/S03-recording/screen.html) (+2 states) · [spec](screens/S03-recording/spec.md) | draft | Record a conversation and tell Glose what it is about | none yet | 2026-12-06 |
+| S04 | [Transcript](screens/S04-transcript/screen.html) (+3 states) · [spec](screens/S04-transcript/spec.md) | draft | Read the transcript, listen to any part of it, fix speakers and send it to an AI | none yet | 2026-12-06 |
+| S05 | [Send to AI](screens/S05-send-to-ai/screen.html) (+1 states) · [spec](screens/S05-send-to-ai/spec.md) | draft | Build the request for an AI and share or copy it | none yet | 2026-12-06 |
+| S06 | [Mode Editor](screens/S06-mode-editor/screen.html) · [spec](screens/S06-mode-editor/spec.md) | draft |  | none yet | 2026-12-06 |
+| S07 | [Settings](screens/S07-settings/screen.html) · [spec](screens/S07-settings/spec.md) | draft | Manage modes, speech model, vocabulary, recording and privacy | none yet | 2026-12-06 |
+| S08 | [Name speakers](screens/S08-speakers/screen.html) (+1 states) · [spec](screens/S08-speakers/spec.md) | draft | Tell Glose who each new voice is | none yet | 2026-12-06 |
+| S09 | [People](screens/S09-people/screen.html) (+2 states) · [spec](screens/S09-people/spec.md) | draft | See and forget the people whose voices Glose knows | none yet | 2026-12-06 |
+| S10 | [Tile and widget](screens/S10-tile-and-widget/screen.html) · [spec](screens/S10-tile-and-widget/spec.md) | draft | Start and stop recording in one tap from outside the app | none yet | 2026-12-06 |
