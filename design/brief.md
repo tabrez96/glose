@@ -57,3 +57,8 @@ Free for the owner; no subscription. If released more widely: free app or one-ti
 
 ## Runner-up ideas
 None; this is the owner's own idea and no alternatives were researched.
+
+## Added since approval
+- Light and dark themes that follow the phone's system setting, including the widgets (added 2026-12-06)
+- A separate home-screen widget styled for Nothing phones (dot-matrix, monochrome), alongside the standard Android widgets (added 2026-12-06)
+
