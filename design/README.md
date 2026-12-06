@@ -18,4 +18,4 @@ Status: **draft** (UX not approved yet), **approved**, **building** (a ticket fo
 | S08 | [Name speakers](screens/S08-speakers/screen.html) (+1 states) · [spec](screens/S08-speakers/spec.md) | draft | Tell Glose who each new voice is | none yet | 2026-12-06 |
 | S09 | [People](screens/S09-people/screen.html) (+2 states) · [spec](screens/S09-people/spec.md) | draft | See and forget the people whose voices Glose knows | none yet | 2026-12-06 |
 | S10 | [Tile and widget](screens/S10-tile-and-widget/screen.html) · [spec](screens/S10-tile-and-widget/spec.md) | draft | Start and stop recording in one tap from outside the app | none yet | 2026-12-06 |
-| S11 | [Nothing Phone widget](screens/S11-nothing-widget/screen.html) · [spec](screens/S11-nothing-widget/spec.md) | draft | One-tap recording from the home screen of a Nothing phone, in Nothing's style | none yet |  |
+| S11 | [Nothing Phone widget](screens/S11-nothing-widget/screen.html) · [spec](screens/S11-nothing-widget/spec.md) | draft | One-tap recording from the home screen of a Nothing phone, in Nothing's style | none yet | 2026-12-06 |
