@@ -39,6 +39,7 @@ All versions checked against the published releases on 2026-12-08.
 | Formatter (Kotlin, Gradle scripts) | ktlint 1.8.0 via the `org.jlleitschuh.gradle.ktlint` plugin 15.0.0; check `./gradlew ktlintCheck` | Handbook default for Kotlin. `.editorconfig` sets `ktlint_function_naming_ignore_when_annotated_with = Composable`, because Compose functions are PascalCase. |
 | Formatter (C++ JNI glue) | clang-format from the NDK, `.clang-format` with `BasedOnStyle: LLVM`; check `clang-format --dry-run --Werror whisper/src/main/cpp/*.cpp` | Ecosystem standard for C++. Applies only to our JNI file, never to the vendored whisper.cpp source. |
 | CI | GitHub Actions on `ubuntu-latest`: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebug` plus the clang-format check | Runs the full suites on every pull request. |
+| Source control | The product's GitHub repository (connected); whisper.cpp as a git submodule, so CI checks out with `submodules: recursive` | One repo for app, native glue and design. |
 | Hosting | None. The app is installed from a debug or release APK. | No backend in scope. |
 
 Libraries beyond the stack named in the brief, listed so they are approved explicitly: Navigation Compose, DataStore, Lifecycle/Activity Compose, and the test and formatting tools above. No others are added without asking.
