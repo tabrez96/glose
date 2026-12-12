@@ -12,3 +12,6 @@ fun formatElapsed(elapsedMs: Long): String {
 }
 
 private fun Long.twoDigits(): String = toString().padStart(2, '0')
+
+/** Transcript timestamp, `[mm:ss]` (or `[h:mm:ss]` from one hour on). */
+fun formatTimestamp(startMs: Long): String = "[${formatElapsed(startMs)}]"

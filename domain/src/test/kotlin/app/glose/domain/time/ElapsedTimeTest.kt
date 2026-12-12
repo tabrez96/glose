@@ -31,4 +31,10 @@ class ElapsedTimeTest {
     fun rejectsNegative() {
         assertThrows(IllegalArgumentException::class.java) { formatElapsed(-1) }
     }
+
+    @Test
+    fun formatsTimestampInBrackets() {
+        assertEquals("[00:05]", formatTimestamp(5_000))
+        assertEquals("[1:02:03]", formatTimestamp(3_723_000))
+    }
 }
