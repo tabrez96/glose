@@ -1,2 +1,10 @@
 .dmi/
 design/**/*.html
+.gradle/
+.kotlin/
+build/
+.cxx/
+local.properties
+.idea/
+*.iml
+captures/
