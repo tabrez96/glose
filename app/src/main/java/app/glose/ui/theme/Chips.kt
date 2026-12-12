@@ -12,7 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-enum class ChipTone { Neutral, Selected, Success, Progress }
+enum class ChipTone { Neutral, Selected, Success, Progress, Recording, Danger }
 
 @Composable
 fun GloseChip(
@@ -28,6 +28,8 @@ fun GloseChip(
             ChipTone.Selected -> colors.primary to colors.onPrimary
             ChipTone.Success -> colors.successSoft to colors.successText
             ChipTone.Progress -> colors.highlightedWord to colors.highlightedWordText
+            ChipTone.Recording -> colors.record to colors.onRecord
+            ChipTone.Danger -> colors.dangerSoft to colors.dangerText
         }
     val label: @Composable () -> Unit = {
         Box(

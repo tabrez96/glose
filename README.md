@@ -117,6 +117,7 @@ Libraries beyond the stack named in the brief, listed so they are approved expli
 - Build: `./gradlew assembleDebug`
 - Test: `./gradlew testDebugUnitTest` (all unit tests, including `:domain`), `./gradlew :domain:test`, `./gradlew verifyRoborazziDebug` (screenshot check), `./gradlew recordRoborazziDebug` (record new screenshots)
 - Data layer tests only: `./gradlew :app:testDebugUnitTest --tests 'app.glose.data.*'`
+- UI tests only: `./gradlew :app:testDebugUnitTest --tests 'app.glose.ui.*'`
 - Screenshot baselines live in `app/src/test/screenshots/`. A new baseline is recorded by CI (it needs the Android platform the build uses): download it from the `roborazzi-images` artifact of the pull request's CI run, review it, and commit the PNG there.
 - Format: `./gradlew ktlintFormat` to fix, `./gradlew ktlintCheck` to check. C++: `$ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/clang-format --dry-run --Werror whisper/src/main/cpp/*.cpp` (`-i` instead of `--dry-run --Werror` to fix)
 - Everything CI runs: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebug` plus the C++ check

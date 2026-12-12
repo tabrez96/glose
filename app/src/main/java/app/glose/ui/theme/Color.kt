@@ -40,6 +40,8 @@ data class GloseColors(
     val record: Color,
     val onRecord: Color,
     val danger: Color,
+    val dangerSoft: Color,
+    val dangerText: Color,
     val successSoft: Color,
     val successText: Color,
     val speakers: List<Color>,
@@ -64,6 +66,8 @@ val LightGloseColors =
         record = RecordRed,
         onRecord = White,
         danger = Danger,
+        dangerSoft = Color(0xFFFBE4E1),
+        dangerText = Danger,
         successSoft = SuccessSoft,
         successText = SuccessText,
         speakers = SpeakerColors,
@@ -88,6 +92,9 @@ val DarkGloseColors =
         record = RecordRed,
         onRecord = White,
         danger = Danger,
+        // Not in ux.md; Failed chip, matching the dark success chip approach.
+        dangerSoft = Color(0xFF4A2220),
+        dangerText = Color(0xFFF7C6C0),
         // Not in ux.md; taken from the Ready chip in S02 states/dark.png.
         successSoft = Color(0xFF1F3A2A),
         successText = Color(0xFFBFE5CC),

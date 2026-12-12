@@ -17,6 +17,9 @@ abstract class SegmentDao {
     @Query("SELECT * FROM segment WHERE recordingId = :recordingId ORDER BY startMs, id")
     abstract suspend fun getForRecording(recordingId: Long): List<SegmentEntity>
 
+    @Query("SELECT DISTINCT recordingId FROM segment WHERE text LIKE '%' || :pattern || '%' ESCAPE '\\'")
+    abstract suspend fun recordingIdsWithText(pattern: String): List<Long>
+
     @Query("UPDATE recording SET transcribedUntilMs = :transcribedUntilMs, progress = :progress WHERE id = :recordingId")
     abstract suspend fun setTranscriptionProgress(
         recordingId: Long,
