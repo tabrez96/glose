@@ -44,6 +44,21 @@ jobs:
           else
             "$CLANG_FORMAT" --dry-run --Werror "${files[@]}"
           fi
+      - name: Record missing screenshot baselines
+        shell: bash
+        run: |
+          # A new screenshot test has no committed baseline yet: record it here so verify has a reference,
+          # and upload it below for review. Committed baselines are never re-recorded.
+          missing=0
+          for f in $(grep -rhoE 'src/test/screenshots/[A-Za-z0-9_]+\.png' app/src/test/java | sort -u); do
+            test -f "app/$f" || { echo "::warning::Screenshot baseline app/$f is missing; recorded by CI, see the roborazzi-images artifact"; missing=1; }
+          done
+          if [ "$missing" = 1 ]; then
+            ./gradlew :app:recordRoborazziDebug --stacktrace
+            # Recording rewrites every baseline; put the committed ones back so only the missing files are new.
+            # Nothing is tracked yet on the first run, so restore only tracked files and succeed when there are none.
+            git ls-files -z app/src/test/screenshots | xargs -0 -r git checkout --
+          fi
       - name: Format, test and build
         shell: bash
         run: |
@@ -54,3 +69,12 @@ jobs:
                 | while IFS= read -r line; do echo "::error::Gradle: $line"; done
               exit 1
             }
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: roborazzi-images
+          path: |
+            app/src/test/screenshots/
+            app/build/outputs/roborazzi/
+          if-no-files-found: ignore
