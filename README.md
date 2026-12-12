@@ -113,7 +113,12 @@ Libraries beyond the stack named in the brief, listed so they are approved expli
 
 ## Development
 
-TODO: build and test instructions, added with the first code.
+- Prerequisites: JDK 25 (Temurin), Android SDK with platform 37.1 (`sdkmanager "platforms;android-37.1"`), NDK 30.0.16248370 (`sdkmanager "ndk;30.0.16248370"`). Clone with `git clone --recurse-submodules`.
+- Build: `./gradlew assembleDebug`
+- Test: `./gradlew testDebugUnitTest` (all unit tests, including `:domain`), `./gradlew :domain:test`, `./gradlew verifyRoborazziDebug` (screenshot check), `./gradlew recordRoborazziDebug` (record new screenshots)
+- Format: `./gradlew ktlintFormat` to fix, `./gradlew ktlintCheck` to check. C++: `$ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/clang-format --dry-run --Werror whisper/src/main/cpp/*.cpp` (`-i` instead of `--dry-run --Werror` to fix)
+- Everything CI runs: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebug` plus the C++ check
+- Low-memory machines: prefix Gradle with `--no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1g`
 
 ---
 

@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install Android SDK packages
+        run: |
+          NDK_VERSION=$(sed -n 's/^ndk = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          COMPILE_SDK=$(sed -n 's/^compileSdk = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          COMPILE_SDK_MINOR=$(sed -n 's/^compileSdkMinor = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          echo "NDK_VERSION=$NDK_VERSION" >> "$GITHUB_ENV"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null
+          # The platform package is android-<compileSdk>.<compileSdkMinor> (37.1 for Compose 1.13).
+          "$SDKMANAGER" --install "platforms;android-$COMPILE_SDK.$COMPILE_SDK_MINOR" "ndk;$NDK_VERSION"
+          test -d "$ANDROID_HOME/platforms/android-$COMPILE_SDK.$COMPILE_SDK_MINOR" \
+            || { echo "Platform android-$COMPILE_SDK.$COMPILE_SDK_MINOR was not installed"; ls "$ANDROID_HOME/platforms"; exit 1; }
+      - name: Check C++ formatting
+        run: |
+          CLANG_FORMAT="$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/clang-format"
+          test -x "$CLANG_FORMAT" || { echo "clang-format not found at $CLANG_FORMAT"; exit 1; }
+          shopt -s nullglob
+          files=(whisper/src/main/cpp/*.cpp)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No C++ files to check yet"
+          else
+            "$CLANG_FORMAT" --dry-run --Werror "${files[@]}"
+          fi
+      - name: Format, test and build
+        shell: bash
+        run: |
+          ./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebug --stacktrace 2>&1 | tee gradle.log \
+            || {
+              # Repeat Gradle's failure reason as annotations so it is visible without the full log.
+              sed -n '/^\* What went wrong:/,/^\* Try:/p' gradle.log | grep -v '^\* Try:' \
+                | while IFS= read -r line; do echo "::error::Gradle: $line"; done
+              exit 1
+            }
