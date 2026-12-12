@@ -15,7 +15,15 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.io.File
+import java.time.Clock
+import javax.inject.Qualifier
 import javax.inject.Singleton
+
+/** The private files directory of the app; audio paths are relative to it. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class AppFilesDir
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -34,6 +42,15 @@ object DataModule {
 
     @Provides
     fun modeDao(db: GloseDatabase): ModeDao = db.modeDao()
+
+    @Provides
+    @AppFilesDir
+    fun filesDir(
+        @ApplicationContext context: Context,
+    ): File = context.filesDir
+
+    @Provides
+    fun clock(): Clock = Clock.systemDefaultZone()
 
     @Provides
     @Singleton

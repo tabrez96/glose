@@ -9,8 +9,11 @@ import app.glose.domain.model.Recording
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.model.Segment
 import app.glose.domain.model.SpeakerStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -23,6 +26,7 @@ class RecordingRepository
     constructor(
         private val recordingDao: RecordingDao,
         private val segmentDao: SegmentDao,
+        @param:AppFilesDir private val filesDir: File,
     ) {
         fun observeRecordings(): Flow<List<Recording>> = recordingDao.observeAll().map { list -> list.map { it.toDomain() } }
 
@@ -54,8 +58,20 @@ class RecordingRepository
 
         suspend fun update(recording: Recording) = recordingDao.update(recording.toEntity())
 
-        /** Segments go with the recording (cascade). */
-        suspend fun delete(id: Long) = recordingDao.delete(id)
+        /** Removes the rows (segments go by cascade) and then the audio file. */
+        suspend fun delete(id: Long) {
+            val recording = recordingDao.get(id) ?: return
+            recordingDao.delete(id)
+            if (recording.audioPath.isNotBlank()) {
+                withContext(Dispatchers.IO) { File(filesDir, recording.audioPath).delete() }
+            }
+        }
+
+        /** Ids of recordings whose transcript contains [query]; `%` and `_` match literally. */
+        suspend fun recordingIdsWithText(query: String): Set<Long> {
+            val escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            return segmentDao.recordingIdsWithText(escaped).toSet()
+        }
 
         fun observeSegments(recordingId: Long): Flow<List<Segment>> =
             segmentDao.observeForRecording(recordingId).map { list -> list.map { it.toDomain() } }

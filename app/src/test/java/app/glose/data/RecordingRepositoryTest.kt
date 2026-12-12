@@ -8,15 +8,23 @@ import app.glose.domain.model.SpeakerStatus
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class RecordingRepositoryTest {
+    @get:Rule
+    val files = TemporaryFolder()
+
     private lateinit var db: GloseDatabase
     private lateinit var repository: RecordingRepository
 
@@ -27,7 +35,7 @@ class RecordingRepositoryTest {
                 .inMemoryDatabaseBuilder(RuntimeEnvironment.getApplication(), GloseDatabase::class.java)
                 .allowMainThreadQueries()
                 .build()
-        repository = RecordingRepository(db.recordingDao(), db.segmentDao())
+        repository = RecordingRepository(db.recordingDao(), db.segmentDao(), files.root)
     }
 
     @After
@@ -55,5 +63,48 @@ class RecordingRepositoryTest {
             assertEquals(id, repository.getSegments(id).single().recordingId)
             repository.delete(id)
             assertTrue(repository.getSegments(id).isEmpty())
+        }
+
+    @Test
+    fun deleteRemovesAudioFileAndSegments() =
+        runTest {
+            val id = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            val file = File(files.root, audioPathFor(id)).apply { parentFile!!.mkdirs() }
+            file.writeText("audio")
+            repository.saveChunk(id, listOf(Segment(0, 0, 0, 500, "hello", null, false)), 500, 10)
+            assertTrue(file.exists())
+
+            repository.delete(id)
+
+            assertFalse(file.exists())
+            assertNull(repository.getRecording(id))
+            assertTrue(repository.getSegments(id).isEmpty())
+        }
+
+    @Test
+    fun deleteWithoutAudioFileRemovesRows() =
+        runTest {
+            val id = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            repository.delete(id)
+            assertNull(repository.getRecording(id))
+        }
+
+    @Test
+    fun deleteOfMissingIdDoesNothing() =
+        runTest {
+            repository.delete(404)
+        }
+
+    @Test
+    fun recordingIdsWithTextEscapesWildcards() =
+        runTest {
+            val a = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            val b = repository.create(modeId = 1, vocabulary = "", createdAt = 2)
+            repository.saveChunk(a, listOf(Segment(0, 0, 0, 500, "50% off Kubelet", null, false)), 500, 10)
+            repository.saveChunk(b, listOf(Segment(0, 0, 0, 500, "500 off", null, false)), 500, 10)
+
+            assertEquals(setOf(a), repository.recordingIdsWithText("50%"))
+            assertEquals(setOf(a), repository.recordingIdsWithText("kubelet"))
+            assertTrue(repository.recordingIdsWithText("5_0").isEmpty())
         }
 }
