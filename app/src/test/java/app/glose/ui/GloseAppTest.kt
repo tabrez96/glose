@@ -3,11 +3,16 @@ package app.glose.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.rememberNavController
 import app.glose.ui.theme.GloseTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,20 +23,26 @@ class GloseAppTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun show() =
-        composeRule.setContent {
-            GloseTheme {
-                GloseApp(
-                    recordings = { onOpen, onRecord ->
-                        Column {
-                            Text("recordings slot")
-                            TextButton(onClick = onRecord) { Text("go record") }
-                            TextButton(onClick = { onOpen(5) }) { Text("go open") }
-                        }
-                    },
-                )
-            }
+    private fun show(
+        start: String = Routes.RECORDINGS,
+        navController: NavHostController? = null,
+    ) = composeRule.setContent {
+        val nav = navController ?: rememberNavController()
+        GloseTheme {
+            GloseApp(
+                recordings = { onOpen, onRecord ->
+                    Column {
+                        Text("recordings slot")
+                        TextButton(onClick = onRecord) { Text("go record") }
+                        TextButton(onClick = { onOpen(5) }) { Text("go open") }
+                    }
+                },
+                welcome = { onDone -> TextButton(onClick = onDone) { Text("finish welcome") } },
+                startDestination = start,
+                navController = nav,
+            )
         }
+    }
 
     @Test
     fun bottomNavigationSwitchesTabs() {
@@ -57,5 +68,37 @@ class GloseAppTest {
         show()
         composeRule.onNodeWithText("go open").performClick()
         composeRule.onNodeWithTag("screen:Transcript").assertExists()
+    }
+
+    @Test
+    fun startDestinationDependsOnOnboarding() {
+        assertEquals(Routes.WELCOME, startDestination(false))
+        assertEquals(Routes.RECORDINGS, startDestination(true))
+    }
+
+    @Test
+    fun welcomeDoneOpensRecordingsAndBackDoesNotReturn() {
+        lateinit var nav: NavHostController
+        composeRule.setContent {
+            nav = rememberNavController()
+            GloseTheme {
+                GloseApp(
+                    recordings = { _, _ -> Text("recordings slot") },
+                    welcome = { onDone -> TextButton(onClick = onDone) { Text("finish welcome") } },
+                    startDestination = Routes.WELCOME,
+                    navController = nav,
+                )
+            }
+        }
+        composeRule.onNodeWithText("finish welcome").performClick()
+        composeRule.onNodeWithText("recordings slot").assertExists()
+        assertNull(nav.previousBackStackEntry)
+    }
+
+    @Test
+    fun welcomeHasNoBottomBar() {
+        show(start = Routes.WELCOME)
+        composeRule.onNodeWithText("finish welcome").assertExists()
+        composeRule.onNodeWithText("People").assertDoesNotExist()
     }
 }
