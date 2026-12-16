@@ -6,7 +6,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -19,6 +18,7 @@ import app.glose.ui.theme.GloseTheme
 import app.glose.ui.theme.NavItem
 
 object Routes {
+    const val WELCOME = "welcome" // S01
     const val RECORDINGS = "recordings"
     const val PEOPLE = "people"
     const val SETTINGS = "settings"
@@ -33,6 +33,8 @@ object Routes {
 
     fun modeEditor(id: Long) = "modes/$id"
 }
+
+fun startDestination(onboardingDone: Boolean): String = if (onboardingDone) Routes.RECORDINGS else Routes.WELCOME
 
 private data class Tab(
     val route: String,
@@ -50,6 +52,8 @@ private val tabs =
 @Composable
 fun GloseApp(
     recordings: @Composable (onOpenTranscript: (Long) -> Unit, onRecord: () -> Unit) -> Unit,
+    welcome: @Composable (onDone: () -> Unit) -> Unit = {},
+    startDestination: String = Routes.RECORDINGS,
     navController: NavHostController = rememberNavController(),
 ) {
     val route =
@@ -69,7 +73,7 @@ fun GloseApp(
                     selectedIndex = selected,
                     onSelect = { i ->
                         navController.navigate(tabs[i].route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            popUpTo(Routes.RECORDINGS) { saveState = true }
                             launchSingleTop = true
                             restoreState = true
                         }
@@ -78,7 +82,10 @@ fun GloseApp(
             }
         },
     ) { innerPadding ->
-        NavHost(navController, startDestination = Routes.RECORDINGS, modifier = Modifier.padding(innerPadding)) {
+        NavHost(navController, startDestination = startDestination, modifier = Modifier.padding(innerPadding)) {
+            composable(Routes.WELCOME) {
+                welcome { navController.navigate(Routes.RECORDINGS) { popUpTo(Routes.WELCOME) { inclusive = true } } }
+            }
             composable(Routes.RECORDINGS) {
                 recordings(
                     { id -> navController.navigate(Routes.transcript(id)) },
