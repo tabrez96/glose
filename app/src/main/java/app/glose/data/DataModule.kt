@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
+import androidx.work.WorkManager
 import app.glose.data.db.GloseDatabase
 import app.glose.data.db.ModeDao
 import app.glose.data.db.RecordingDao
@@ -24,6 +25,11 @@ import javax.inject.Singleton
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class AppFilesDir
+
+/** Base URL the speech models are downloaded from; ends with a slash. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class ModelBaseUrl
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -48,6 +54,16 @@ object DataModule {
     fun filesDir(
         @ApplicationContext context: Context,
     ): File = context.filesDir
+
+    @Provides
+    @ModelBaseUrl
+    fun modelBaseUrl(): String = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
+
+    @Provides
+    @Singleton
+    fun workManager(
+        @ApplicationContext context: Context,
+    ): WorkManager = WorkManager.getInstance(context)
 
     @Provides
     fun clock(): Clock = Clock.systemDefaultZone()
