@@ -8,7 +8,7 @@ Status: **draft** (UX not approved yet), **approved**, **building** (a ticket fo
 
 | ID | Screen | Status | Purpose | Tickets | Updated |
 | --- | --- | --- | --- | --- | --- |
-| S01 | [Welcome](screens/S01-welcome/screen.html) (+2 states) · [spec](screens/S01-welcome/spec.md) | building | Learn what Glose does, accept the recording-consent reminder, allow the microphone and download a speech model | T-298 | 2026-12-10 |
+| S01 | [Welcome](screens/S01-welcome/screen.html) (+2 states) · [spec](screens/S01-welcome/spec.md) | built | Learn what Glose does, accept the recording-consent reminder, allow the microphone and download a speech model | T-298 | 2026-12-10 |
 | S02 | [Recordings](screens/S02-recordings/screen.html) (+2 states) · [spec](screens/S02-recordings/spec.md) | building | See every recording, its status, and start a new one | T-296, T-298, T-301, T-304, T-314 | 2026-12-10 |
 | S03 | [Recording](screens/S03-recording/screen.html) (+4 states) · [spec](screens/S03-recording/spec.md) | building | Record a conversation and tell Glose what it is about | T-299, T-301 | 2026-12-10 |
 | S04 | [Transcript](screens/S04-transcript/screen.html) (+4 states) · [spec](screens/S04-transcript/spec.md) | building | Read the transcript, listen to any part of it, fix speakers and send it to an AI | T-305, T-314 | 2026-12-10 |
