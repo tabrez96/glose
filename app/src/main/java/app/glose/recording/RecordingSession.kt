@@ -3,6 +3,7 @@ package app.glose.recording
 import app.glose.data.AppFilesDir
 import app.glose.data.RecordingRepository
 import app.glose.domain.model.RecordingStatus
+import app.glose.domain.recording.PauseReason
 import app.glose.domain.recording.RecordingState
 import app.glose.transcription.TranscriptionScheduler
 import kotlinx.coroutines.Dispatchers
@@ -59,12 +60,12 @@ class RecordingSession
                 true
             }
 
-        suspend fun pause() =
+        suspend fun pause(reason: PauseReason = PauseReason.USER) =
             mutex.withLock {
                 val active = _state.value as? RecordingState.Active ?: return@withLock
                 if (active.paused) return@withLock
                 recorder.pause()
-                _state.value = active.paused(elapsedClock.nowMs())
+                _state.value = active.paused(elapsedClock.nowMs(), reason)
                 setStatus(active.recordingId, RecordingStatus.PAUSED)
             }
 

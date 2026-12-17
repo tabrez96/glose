@@ -16,6 +16,14 @@ class RecordingStateTest {
     }
 
     @Test
+    fun pausedRecordsReasonAndResumeClearsIt() {
+        assertEquals(PauseReason.USER, running.paused(2_000).pauseReason)
+        val call = running.paused(2_000, PauseReason.CALL)
+        assertEquals(PauseReason.CALL, call.pauseReason)
+        assertEquals(null, call.resumed(3_000).pauseReason)
+    }
+
+    @Test
     fun pauseAndResumeAreIdempotent() {
         val paused = running.paused(4_000)
         assertSame(paused, paused.paused(5_000))

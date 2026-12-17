@@ -13,6 +13,7 @@ import android.os.IBinder
 import android.os.SystemClock
 import app.glose.data.ModeRepository
 import app.glose.data.SettingsRepository
+import app.glose.domain.recording.PauseReason
 import app.glose.domain.recording.RecordingState
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
@@ -23,7 +24,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -37,6 +40,7 @@ class RecordingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var startJob: Job? = null
+    private lateinit var callMonitor: CallMonitor
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -44,6 +48,16 @@ class RecordingService : Service() {
     override fun onCreate() {
         super.onCreate()
         ensureRecordingChannel(this)
+        callMonitor =
+            CallMonitor(AudioManagerModes(this), Build.VERSION.SDK_INT, scope) {
+                scope.launch { session.pause(PauseReason.CALL) }
+            }
+        scope.launch {
+            session.state
+                .map { it is RecordingState.Active }
+                .distinctUntilChanged()
+                .collect { active -> if (active) callMonitor.start() else callMonitor.stop() }
+        }
         scope.launch {
             session.state.collectLatest { state ->
                 if (state !is RecordingState.Active) return@collectLatest
@@ -116,6 +130,7 @@ class RecordingService : Service() {
     }
 
     override fun onDestroy() {
+        callMonitor.stop()
         scope.cancel()
         super.onDestroy()
     }

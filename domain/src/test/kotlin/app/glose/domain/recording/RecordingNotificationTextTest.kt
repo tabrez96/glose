@@ -11,6 +11,11 @@ class RecordingNotificationTextTest {
     }
 
     @Test
+    fun callPauseTitle() {
+        assertEquals("Paused for a phone call · 12:47", recordingNotificationTitle(true, 767_000, PauseReason.CALL))
+    }
+
+    @Test
     fun text() {
         assertEquals("Learn mode. Tap to add what it's about.", recordingNotificationText("Learn"))
     }
