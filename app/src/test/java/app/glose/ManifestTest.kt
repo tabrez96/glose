@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import app.glose.recording.RecordingService
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -33,5 +34,15 @@ class ManifestTest {
         assertTrue("android.permission.FOREGROUND_SERVICE" in requested)
         assertTrue("android.permission.FOREGROUND_SERVICE_MICROPHONE" in requested)
         assertTrue("android.permission.RECORD_AUDIO" in requested)
+    }
+
+    @Test
+    fun doesNotRequestPhoneState() {
+        val requested =
+            app.packageManager
+                .getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+                .requestedPermissions!!
+                .toList()
+        assertFalse("android.permission.READ_PHONE_STATE" in requested)
     }
 }

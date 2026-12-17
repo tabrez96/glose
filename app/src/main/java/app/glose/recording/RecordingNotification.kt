@@ -49,7 +49,7 @@ fun buildRecordingNotification(
         .Builder(context, RECORDING_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_notification_recording)
         .setColor(RECORD_RED)
-        .setContentTitle(recordingNotificationTitle(state.paused, elapsedMs))
+        .setContentTitle(recordingNotificationTitle(state.paused, elapsedMs, state.pauseReason))
         .setContentText(recordingNotificationText(state.modeName))
         .setOngoing(true)
         .setOnlyAlertOnce(true)

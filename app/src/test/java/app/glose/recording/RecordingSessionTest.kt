@@ -4,6 +4,7 @@ import androidx.room.Room
 import app.glose.data.RecordingRepository
 import app.glose.data.db.GloseDatabase
 import app.glose.domain.model.RecordingStatus
+import app.glose.domain.recording.PauseReason
 import app.glose.domain.recording.RecordingState
 import app.glose.transcription.TranscriptionScheduler
 import kotlinx.coroutines.flow.first
@@ -134,6 +135,40 @@ class RecordingSessionTest {
             session.resume()
             assertFalse((session.state.value as RecordingState.Active).paused)
             assertEquals(RecordingStatus.RECORDING, repository.getRecording(id)!!.status)
+        }
+
+    @Test
+    fun callPauseSetsReasonCall() =
+        runTest {
+            session.start(1, "Learn", "")
+            val id = activeId()
+            session.pause(PauseReason.CALL)
+            val state = session.state.value as RecordingState.Active
+            assertTrue(state.paused)
+            assertEquals(PauseReason.CALL, state.pauseReason)
+            assertEquals(RecordingStatus.PAUSED, repository.getRecording(id)!!.status)
+            assertEquals(listOf("start", "pause"), recorder.calls)
+        }
+
+    @Test
+    fun resumeAfterCallClearsReason() =
+        runTest {
+            session.start(1, "Learn", "")
+            session.pause(PauseReason.CALL)
+            session.resume()
+            val state = session.state.value as RecordingState.Active
+            assertFalse(state.paused)
+            assertEquals(null, state.pauseReason)
+        }
+
+    @Test
+    fun callDuringUserPauseKeepsUserReason() =
+        runTest {
+            session.start(1, "Learn", "")
+            session.pause()
+            session.pause(PauseReason.CALL)
+            assertEquals(PauseReason.USER, (session.state.value as RecordingState.Active).pauseReason)
+            assertEquals(listOf("start", "pause"), recorder.calls)
         }
 
     @Test

@@ -2,10 +2,19 @@ package app.glose.domain.recording
 
 import app.glose.domain.time.formatElapsed
 
-/** "Recording · 00:04" or "Paused · 00:04". */
+/** "Recording · 00:04", "Paused · 00:04" or "Paused for a phone call · 00:04". */
 fun recordingNotificationTitle(
     paused: Boolean,
     elapsedMs: Long,
-): String = "${if (paused) "Paused" else "Recording"} · ${formatElapsed(elapsedMs)}"
+    pauseReason: PauseReason? = null,
+): String {
+    val label =
+        when {
+            !paused -> "Recording"
+            pauseReason == PauseReason.CALL -> "Paused for a phone call"
+            else -> "Paused"
+        }
+    return "$label · ${formatElapsed(elapsedMs)}"
+}
 
 fun recordingNotificationText(modeName: String): String = "$modeName mode. Tap to add what it's about."
