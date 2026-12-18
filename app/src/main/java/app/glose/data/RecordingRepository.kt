@@ -58,6 +58,24 @@ class RecordingRepository
 
         suspend fun update(recording: Recording) = recordingDao.update(recording.toEntity())
 
+        suspend fun updateDetails(
+            id: Long,
+            context: String?,
+            modeId: Long,
+            vocabulary: String,
+        ) = recordingDao.updateDetails(id, context, modeId, vocabulary)
+
+        suspend fun setStatus(
+            id: Long,
+            status: RecordingStatus,
+        ) = recordingDao.setStatus(id, status)
+
+        suspend fun setDurationAndStatus(
+            id: Long,
+            durationMs: Long,
+            status: RecordingStatus,
+        ) = recordingDao.setDurationAndStatus(id, durationMs, status)
+
         /** Removes the rows (segments go by cascade) and then the audio file. */
         suspend fun delete(id: Long) {
             val recording = recordingDao.get(id) ?: return

@@ -66,7 +66,7 @@ class RecordingSession
                 if (active.paused) return@withLock
                 recorder.pause()
                 _state.value = active.paused(elapsedClock.nowMs(), reason)
-                setStatus(active.recordingId, RecordingStatus.PAUSED)
+                recordings.setStatus(active.recordingId, RecordingStatus.PAUSED)
             }
 
         suspend fun resume() =
@@ -75,7 +75,7 @@ class RecordingSession
                 if (!active.paused) return@withLock
                 recorder.resume()
                 _state.value = active.resumed(elapsedClock.nowMs())
-                setStatus(active.recordingId, RecordingStatus.RECORDING)
+                recordings.setStatus(active.recordingId, RecordingStatus.RECORDING)
             }
 
         suspend fun stop() =
@@ -90,9 +90,7 @@ class RecordingSession
                         false
                     }
                 if (saved) {
-                    recordings.getRecording(active.recordingId)?.let {
-                        recordings.update(it.copy(durationMs = durationMs, status = RecordingStatus.QUEUED))
-                    }
+                    recordings.setDurationAndStatus(active.recordingId, durationMs, RecordingStatus.QUEUED)
                     scheduler.enqueue(active.recordingId)
                 } else {
                     recordings.delete(active.recordingId)
@@ -100,10 +98,17 @@ class RecordingSession
                 _state.value = RecordingState.Idle
             }
 
-        private suspend fun setStatus(
-            id: Long,
-            status: RecordingStatus,
-        ) {
-            recordings.getRecording(id)?.let { recordings.update(it.copy(status = status)) }
+        /** Shows a newly chosen mode in the notification; does nothing while idle. */
+        suspend fun updateModeName(name: String) =
+            mutex.withLock {
+                val active = _state.value as? RecordingState.Active ?: return@withLock
+                _state.value = active.copy(modeName = name)
+            }
+
+        /** Current input level 0..1; 0 while idle or paused. */
+        fun level(): Float {
+            val active = _state.value as? RecordingState.Active ?: return 0f
+            if (active.paused) return 0f
+            return (recorder.maxAmplitude() / 32_767f).coerceIn(0f, 1f)
         }
     }

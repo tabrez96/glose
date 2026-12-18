@@ -52,9 +52,10 @@ fun RecordingsRoute(
     viewModel: RecordingsViewModel,
     onOpenTranscript: (Long) -> Unit,
     onRecord: () -> Unit,
+    onOpenRecording: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    RecordingsScreen(state, viewModel::onQueryChange, onOpenTranscript, onRecord)
+    RecordingsScreen(state, viewModel::onQueryChange, onOpenTranscript, onRecord, onOpenRecording)
 }
 
 @Composable
@@ -63,6 +64,7 @@ fun RecordingsScreen(
     onQueryChange: (String) -> Unit,
     onOpenTranscript: (Long) -> Unit,
     onRecord: () -> Unit,
+    onOpenRecording: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = GloseTheme.colors
@@ -88,7 +90,7 @@ fun RecordingsScreen(
                 }
 
                 else -> {
-                    RecordingList(state, onOpenTranscript, onRecord)
+                    RecordingList(state, onOpenTranscript, onOpenRecording)
                 }
             }
         }
@@ -183,7 +185,7 @@ private fun DateGroup.label() =
 private fun RecordingList(
     state: RecordingsUiState,
     onOpenTranscript: (Long) -> Unit,
-    onRecord: () -> Unit,
+    onOpenRecording: () -> Unit,
 ) {
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         state.sections.forEach { section ->
@@ -200,7 +202,7 @@ private fun RecordingList(
                     card,
                     onClick = {
                         if (card.status == CardStatus.RECORDING || card.status == CardStatus.PAUSED) {
-                            onRecord()
+                            onOpenRecording()
                         } else {
                             onOpenTranscript(card.id)
                         }

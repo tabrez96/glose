@@ -18,6 +18,9 @@ abstract class RecordingModule {
     @Binds
     abstract fun scheduler(impl: WorkManagerTranscriptionScheduler): TranscriptionScheduler
 
+    @Binds
+    abstract fun commands(impl: ServiceRecordingCommands): RecordingCommands
+
     companion object {
         @Provides
         fun elapsedClock(): ElapsedClock = ElapsedClock { SystemClock.elapsedRealtime() }

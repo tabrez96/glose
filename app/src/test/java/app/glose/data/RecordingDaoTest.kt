@@ -122,4 +122,26 @@ class RecordingDaoTest {
             assertEquals(50, saved.progress)
             assertEquals(2, db.segmentDao().getForRecording(id).size)
         }
+
+    @Test
+    fun updateDetailsChangesOnlyDetails() =
+        runTest {
+            val id = db.recordingDao().insert(recording())
+            db.recordingDao().updateDetails(id, "About a flat", 3, "LTV")
+            val row = db.recordingDao().get(id)!!
+            assertEquals(recording().copy(id = id, context = "About a flat", modeId = 3, vocabulary = "LTV"), row)
+        }
+
+    @Test
+    fun setDurationAndStatusLeavesContextUntouched() =
+        runTest {
+            val id = db.recordingDao().insert(recording().copy(context = "About a flat"))
+            db.recordingDao().setDurationAndStatus(id, 5_000, RecordingStatus.QUEUED)
+            val row = db.recordingDao().get(id)!!
+            assertEquals("About a flat", row.context)
+            assertEquals(5_000L, row.durationMs)
+            assertEquals(RecordingStatus.QUEUED, row.status)
+            db.recordingDao().setStatus(id, RecordingStatus.PAUSED)
+            assertEquals(RecordingStatus.PAUSED, db.recordingDao().get(id)!!.status)
+        }
 }

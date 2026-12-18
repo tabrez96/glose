@@ -30,7 +30,7 @@ class GloseAppTest {
         val nav = navController ?: rememberNavController()
         GloseTheme {
             GloseApp(
-                recordings = { onOpen, onRecord ->
+                recordings = { onOpen, onRecord, _ ->
                     Column {
                         Text("recordings slot")
                         TextButton(onClick = onRecord) { Text("go record") }
@@ -83,7 +83,7 @@ class GloseAppTest {
             nav = rememberNavController()
             GloseTheme {
                 GloseApp(
-                    recordings = { _, _ -> Text("recordings slot") },
+                    recordings = { _, _, _ -> Text("recordings slot") },
                     welcome = { onDone -> TextButton(onClick = onDone) { Text("finish welcome") } },
                     startDestination = Routes.WELCOME,
                     navController = nav,
