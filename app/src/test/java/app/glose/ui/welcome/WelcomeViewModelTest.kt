@@ -1,6 +1,10 @@
 package app.glose.ui.welcome
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.work.WorkManager
 import app.glose.data.SettingsRepository
 import app.glose.data.model.ModelDownloadWorker
@@ -35,6 +39,8 @@ import java.io.File
 class WelcomeViewModelTest {
     @get:Rule val tmp = TemporaryFolder()
 
+    private val viewModelStore = ViewModelStore()
+
     private val workManager get() = WorkManager.getInstance(RuntimeEnvironment.getApplication())
 
     @Before
@@ -45,7 +51,12 @@ class WelcomeViewModelTest {
         workManager.pruneWork().result.get()
     }
 
-    @After fun tearDown() = Dispatchers.resetMain()
+    @After
+    fun tearDown() {
+        // Cancels the view model's coroutines, so a download it started late cannot reach the next test's WorkManager.
+        viewModelStore.clear()
+        Dispatchers.resetMain()
+    }
 
     private class Fixture(
         val viewModel: WelcomeViewModel,
@@ -56,7 +67,11 @@ class WelcomeViewModelTest {
     private fun TestScope.fixture(): Fixture {
         val store = PreferenceDataStoreFactory.create(scope = backgroundScope) { File(tmp.root, "settings.preferences_pb") }
         val settings = SettingsRepository(store)
-        val viewModel = WelcomeViewModel(settings, ModelRepository(workManager, tmp.root))
+        val viewModel =
+            ViewModelProvider(
+                viewModelStore,
+                viewModelFactory { initializer { WelcomeViewModel(settings, ModelRepository(workManager, tmp.root)) } },
+            )[WelcomeViewModel::class.java]
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect {} }
         return Fixture(viewModel, settings, store)
     }
