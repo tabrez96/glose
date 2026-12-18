@@ -73,7 +73,7 @@ class RecordingsScreenScreenshotTest {
         path: String,
     ) {
         composeRule.setContent {
-            GloseTheme { GloseApp(recordings = { open, record -> RecordingsScreen(state, {}, open, record) }) }
+            GloseTheme { GloseApp(recordings = { open, record, _ -> RecordingsScreen(state, {}, open, record, record) }) }
         }
         composeRule.onRoot().captureRoboImage(path)
     }

@@ -1,6 +1,7 @@
 package app.glose.ui.welcome
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -100,9 +101,7 @@ fun WelcomeRoute(
             }
         },
         onOpenSettings = {
-            context.startActivity(
-                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)),
-            )
+            context.startActivity(appSettingsIntent(context))
         },
         onNotNow = viewModel::onNotNow,
         onBack = viewModel::onBack,
@@ -110,6 +109,24 @@ fun WelcomeRoute(
         onRetry = viewModel::onRetry,
         onFinish = { viewModel.finish(onDone) },
     )
+}
+
+fun appSettingsIntent(context: Context): Intent =
+    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+
+/** The microphone-denied step as its own screen, for when recording is refused after onboarding. */
+@Composable
+fun MicDeniedScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(GloseTheme.colors.paper)
+            .verticalScroll(rememberScrollState())
+            .padding(Spacing.Screen),
+    ) {
+        MicDeniedStep(onBack, { context.startActivity(appSettingsIntent(context)) }, onBack, caption = null)
+    }
 }
 
 @Composable
@@ -234,10 +251,11 @@ private fun StepHeader(
 }
 
 @Composable
-private fun ColumnScope.MicDeniedStep(
+internal fun ColumnScope.MicDeniedStep(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onNotNow: () -> Unit,
+    caption: String? = "Step 2 of 3",
 ) {
     val colors = GloseTheme.colors
     val type = MaterialTheme.typography
@@ -265,7 +283,7 @@ private fun ColumnScope.MicDeniedStep(
     Spacer(Modifier.height(8.dp))
     GloseTextButton("Not now", onNotNow, Modifier.align(Alignment.CenterHorizontally))
     Spacer(Modifier.height(8.dp))
-    Caption("Step 2 of 3")
+    caption?.let { Caption(it) }
 }
 
 @Composable

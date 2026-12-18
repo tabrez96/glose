@@ -16,6 +16,7 @@ import androidx.navigation.navArgument
 import app.glose.ui.theme.GloseNavigationBar
 import app.glose.ui.theme.GloseTheme
 import app.glose.ui.theme.NavItem
+import app.glose.ui.welcome.MicDeniedScreen
 
 object Routes {
     const val WELCOME = "welcome" // S01
@@ -23,6 +24,7 @@ object Routes {
     const val PEOPLE = "people"
     const val SETTINGS = "settings"
     const val RECORDING = "recording" // S03
+    const val MIC_DENIED = "mic-denied"
     const val TRANSCRIPT = "transcript/{recordingId}" // S04
     const val SPEAKERS = "speakers/{recordingId}" // S08
     const val MODE_EDITOR = "modes/{modeId}" // S06
@@ -51,7 +53,12 @@ private val tabs =
 
 @Composable
 fun GloseApp(
-    recordings: @Composable (onOpenTranscript: (Long) -> Unit, onRecord: () -> Unit) -> Unit,
+    recordings: @Composable (
+        onOpenTranscript: (Long) -> Unit,
+        onOpenRecording: () -> Unit,
+        onMicDenied: () -> Unit,
+    ) -> Unit,
+    recording: @Composable (onClose: () -> Unit) -> Unit = { PlaceholderScreen("Recording", it) },
     welcome: @Composable (onDone: () -> Unit) -> Unit = {},
     startDestination: String = Routes.RECORDINGS,
     navController: NavHostController = rememberNavController(),
@@ -89,12 +96,24 @@ fun GloseApp(
             composable(Routes.RECORDINGS) {
                 recordings(
                     { id -> navController.navigate(Routes.transcript(id)) },
-                    { navController.navigate(Routes.RECORDING) },
+                    { navController.navigate(Routes.RECORDING) { launchSingleTop = true } },
+                    { navController.navigate(Routes.MIC_DENIED) },
                 )
             }
             composable(Routes.PEOPLE) { PlaceholderScreen("People") }
             composable(Routes.SETTINGS) { PlaceholderScreen("Settings") }
-            composable(Routes.RECORDING) { PlaceholderScreen("Recording", back) }
+            composable(Routes.RECORDING) {
+                recording {
+                    if (!navController.popBackStack(
+                            Routes.RECORDINGS,
+                            inclusive = false,
+                        )
+                    ) {
+                        navController.navigate(Routes.RECORDINGS)
+                    }
+                }
+            }
+            composable(Routes.MIC_DENIED) { MicDeniedScreen(back) }
             composable(Routes.TRANSCRIPT, listOf(navArgument("recordingId") { type = NavType.LongType })) {
                 PlaceholderScreen("Transcript", back)
             }

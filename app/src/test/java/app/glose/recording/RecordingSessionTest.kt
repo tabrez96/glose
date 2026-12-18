@@ -6,7 +6,6 @@ import app.glose.data.db.GloseDatabase
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.recording.PauseReason
 import app.glose.domain.recording.RecordingState
-import app.glose.transcription.TranscriptionScheduler
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -21,46 +20,9 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import java.io.File
-import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
-
-private class FakeRecorder : RecorderController {
-    val calls = mutableListOf<String>()
-    val files = mutableListOf<File>()
-    var failOnStart = false
-    var failOnStop = false
-
-    override fun start(output: File) {
-        calls += "start"
-        files += output
-        if (failOnStart) throw IOException("no mic")
-    }
-
-    override fun pause() {
-        calls += "pause"
-    }
-
-    override fun resume() {
-        calls += "resume"
-    }
-
-    override fun stop() {
-        calls += "stop"
-        if (failOnStop) throw RuntimeException("nothing recorded")
-    }
-
-    override fun maxAmplitude() = 0
-}
-
-private class FakeScheduler : TranscriptionScheduler {
-    val enqueued = mutableListOf<Long>()
-
-    override fun enqueue(recordingId: Long) {
-        enqueued += recordingId
-    }
-}
 
 @RunWith(RobolectricTestRunner::class)
 class RecordingSessionTest {
@@ -246,5 +208,45 @@ class RecordingSessionTest {
             session.pause()
             session.pause()
             assertEquals(listOf("start", "pause"), recorder.calls)
+        }
+
+    @Test
+    fun updateModeNameChangesActiveState() =
+        runTest {
+            session.start(1, "Learn", "")
+            session.updateModeName("Meeting")
+            assertEquals("Meeting", (session.state.value as RecordingState.Active).modeName)
+        }
+
+    @Test
+    fun updateModeNameWhileIdleDoesNothing() =
+        runTest {
+            session.updateModeName("Meeting")
+            assertEquals(RecordingState.Idle, session.state.value)
+        }
+
+    @Test
+    fun levelIsZeroWhilePausedAndScaledWhileRecording() =
+        runTest {
+            assertEquals(0f, session.level(), 0f)
+            session.start(1, "Learn", "")
+            recorder.amplitude = 16_384
+            assertEquals(0.5f, session.level(), 0.01f)
+            session.pause()
+            assertEquals(0f, session.level(), 0f)
+        }
+
+    @Test
+    fun stopKeepsDetailsWrittenDuringRecording() =
+        runTest {
+            session.start(1, "Learn", "")
+            val id = activeId()
+            repository.updateDetails(id, "About a flat", 2, "LTV")
+            session.stop()
+            val row = repository.getRecording(id)!!
+            assertEquals("About a flat", row.context)
+            assertEquals(2L, row.modeId)
+            assertEquals("LTV", row.vocabulary)
+            assertEquals(RecordingStatus.QUEUED, row.status)
         }
 }
