@@ -113,9 +113,10 @@ Libraries beyond the stack named in the brief, listed so they are approved expli
 
 ## Development
 
-- Prerequisites: JDK 25 (Temurin), Android SDK with platform 37.1 (`sdkmanager "platforms;android-37.1"`), NDK 30.0.16248370 (`sdkmanager "ndk;30.0.16248370"`). Clone with `git clone --recurse-submodules`.
+- Prerequisites: JDK 25 (Temurin), Android SDK with platform 37.1 (`sdkmanager "platforms;android-37.1"`), NDK 30.0.16248370 (`sdkmanager "ndk;30.0.16248370"`), CMake 3.22.1 (`sdkmanager "cmake;3.22.1"`). Clone with `git clone --recurse-submodules`.
+- whisper.cpp is a git submodule at `third_party/whisper.cpp` (tag v1.9.6). Clone with `git clone --recurse-submodules`, or in an existing clone run `git submodule update --init --recursive`. The build fails with a missing `third_party/whisper.cpp/CMakeLists.txt` if this step was skipped.
 - Build: `./gradlew assembleDebug`
-- Test: `./gradlew testDebugUnitTest` (all unit tests, including `:domain`), `./gradlew :domain:test`, `./gradlew verifyRoborazziDebug` (screenshot check), `./gradlew recordRoborazziDebug` (record new screenshots)
+- Test: `./gradlew testDebugUnitTest` (all unit tests, including `:domain`), `./gradlew :domain:test`, `./gradlew :whisper:testDebugUnitTest`, `./gradlew verifyRoborazziDebug` (screenshot check), `./gradlew recordRoborazziDebug` (record new screenshots)
 - Data layer tests only: `./gradlew :app:testDebugUnitTest --tests 'app.glose.data.*'`
 - UI tests only: `./gradlew :app:testDebugUnitTest --tests 'app.glose.ui.*'`
 - Screenshot baselines live in `app/src/test/screenshots/`. A new baseline is recorded by CI (it needs the Android platform the build uses): download it from the `roborazzi-images` artifact of the pull request's CI run, review it, and commit the PNG there.
