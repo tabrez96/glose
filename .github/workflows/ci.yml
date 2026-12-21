@@ -26,11 +26,12 @@ jobs:
           NDK_VERSION=$(sed -n 's/^ndk = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
           COMPILE_SDK=$(sed -n 's/^compileSdk = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
           COMPILE_SDK_MINOR=$(sed -n 's/^compileSdkMinor = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          CMAKE_VERSION=$(sed -n 's/^cmake = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
           echo "NDK_VERSION=$NDK_VERSION" >> "$GITHUB_ENV"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKMANAGER" --licenses > /dev/null
           # The platform package is android-<compileSdk>.<compileSdkMinor> (37.1 for Compose 1.13).
-          "$SDKMANAGER" --install "platforms;android-$COMPILE_SDK.$COMPILE_SDK_MINOR" "ndk;$NDK_VERSION"
+          "$SDKMANAGER" --install "platforms;android-$COMPILE_SDK.$COMPILE_SDK_MINOR" "ndk;$NDK_VERSION" "cmake;$CMAKE_VERSION"
           test -d "$ANDROID_HOME/platforms/android-$COMPILE_SDK.$COMPILE_SDK_MINOR" \
             || { echo "Platform android-$COMPILE_SDK.$COMPILE_SDK_MINOR was not installed"; ls "$ANDROID_HOME/platforms"; exit 1; }
       - name: Check C++ formatting
