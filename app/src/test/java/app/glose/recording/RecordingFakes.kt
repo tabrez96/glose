@@ -39,6 +39,12 @@ internal class FakeScheduler : TranscriptionScheduler {
     override fun enqueue(recordingId: Long) {
         enqueued += recordingId
     }
+
+    val retried = mutableListOf<Long>()
+
+    override fun retry(recordingId: Long) {
+        retried += recordingId
+    }
 }
 
 /** Records the calls; [onStart] lets a test start the real session like the service would. */

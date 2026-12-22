@@ -60,6 +60,7 @@ fun GloseApp(
     ) -> Unit,
     recording: @Composable (onClose: () -> Unit) -> Unit = { PlaceholderScreen("Recording", it) },
     welcome: @Composable (onDone: () -> Unit) -> Unit = {},
+    transcript: @Composable (recordingId: Long, onBack: () -> Unit) -> Unit = { _, onBack -> PlaceholderScreen("Transcript", onBack) },
     startDestination: String = Routes.RECORDINGS,
     navController: NavHostController = rememberNavController(),
 ) {
@@ -114,8 +115,8 @@ fun GloseApp(
                 }
             }
             composable(Routes.MIC_DENIED) { MicDeniedScreen(back) }
-            composable(Routes.TRANSCRIPT, listOf(navArgument("recordingId") { type = NavType.LongType })) {
-                PlaceholderScreen("Transcript", back)
+            composable(Routes.TRANSCRIPT, listOf(navArgument("recordingId") { type = NavType.LongType })) { entry ->
+                transcript(entry.arguments?.getLong("recordingId") ?: 0L, back)
             }
             composable(Routes.SPEAKERS, listOf(navArgument("recordingId") { type = NavType.LongType })) {
                 PlaceholderScreen("Name speakers", back)

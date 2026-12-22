@@ -20,6 +20,12 @@ abstract class SegmentDao {
     @Query("SELECT DISTINCT recordingId FROM segment WHERE text LIKE '%' || :pattern || '%' ESCAPE '\\'")
     abstract suspend fun recordingIdsWithText(pattern: String): List<Long>
 
+    @Query("UPDATE segment SET text = :text, edited = 1 WHERE id = :id")
+    abstract suspend fun updateText(
+        id: Long,
+        text: String,
+    )
+
     @Query("UPDATE recording SET transcribedUntilMs = :transcribedUntilMs, progress = :progress WHERE id = :recordingId")
     abstract suspend fun setTranscriptionProgress(
         recordingId: Long,

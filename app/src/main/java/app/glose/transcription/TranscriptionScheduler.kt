@@ -6,6 +6,9 @@ import javax.inject.Inject
 
 interface TranscriptionScheduler {
     fun enqueue(recordingId: Long)
+
+    /** Try again: replaces work that has already failed but is still winding down. */
+    fun retry(recordingId: Long)
 }
 
 class WorkManagerTranscriptionScheduler
@@ -18,6 +21,15 @@ class WorkManagerTranscriptionScheduler
             workManager.enqueueUniqueWork(
                 TranscribeWorker.uniqueName(recordingId),
                 ExistingWorkPolicy.KEEP,
+                TranscribeWorker.request(recordingId),
+            )
+        }
+
+        /** REPLACE: a worker that stored FAILED but has not returned yet must not swallow the retry. */
+        override fun retry(recordingId: Long) {
+            workManager.enqueueUniqueWork(
+                TranscribeWorker.uniqueName(recordingId),
+                ExistingWorkPolicy.REPLACE,
                 TranscribeWorker.request(recordingId),
             )
         }
