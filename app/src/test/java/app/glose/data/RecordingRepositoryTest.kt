@@ -107,4 +107,35 @@ class RecordingRepositoryTest {
             assertEquals(setOf(a), repository.recordingIdsWithText("kubelet"))
             assertTrue(repository.recordingIdsWithText("5_0").isEmpty())
         }
+
+    @Test
+    fun startTranscriptionSetsStatusAndClearsReason() =
+        runTest {
+            val id = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            repository.failTranscription(id, "old")
+            repository.startTranscription(id)
+            val recording = repository.getRecording(id)!!
+            assertEquals(RecordingStatus.TRANSCRIBING, recording.status)
+            assertNull(recording.failureReason)
+        }
+
+    @Test
+    fun finishTranscriptionSetsReadyAt100() =
+        runTest {
+            val id = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            repository.finishTranscription(id)
+            val recording = repository.getRecording(id)!!
+            assertEquals(RecordingStatus.READY, recording.status)
+            assertEquals(100, recording.progress)
+        }
+
+    @Test
+    fun failTranscriptionStoresReason() =
+        runTest {
+            val id = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            repository.failTranscription(id, "Transcription failed.")
+            val recording = repository.getRecording(id)!!
+            assertEquals(RecordingStatus.FAILED, recording.status)
+            assertEquals("Transcription failed.", recording.failureReason)
+        }
 }

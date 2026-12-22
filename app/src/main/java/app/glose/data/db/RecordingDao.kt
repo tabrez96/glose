@@ -56,6 +56,20 @@ abstract class RecordingDao {
         status: RecordingStatus,
     )
 
+    @Query("UPDATE recording SET status = :status, failureReason = :failureReason WHERE id = :id")
+    abstract suspend fun setStatusAndReason(
+        id: Long,
+        status: RecordingStatus,
+        failureReason: String?,
+    )
+
+    @Query("UPDATE recording SET status = :status, progress = :progress WHERE id = :id")
+    abstract suspend fun setStatusAndProgress(
+        id: Long,
+        status: RecordingStatus,
+        progress: Int,
+    )
+
     /** Inserts a recording and sets its audio path in one transaction, so no row is left without a path. */
     @Transaction
     open suspend fun insertWithAudioPath(recording: RecordingEntity): Long {

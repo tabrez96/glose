@@ -45,4 +45,21 @@ class ManifestTest {
                 .toList()
         assertFalse("android.permission.READ_PHONE_STATE" in requested)
     }
+
+    @Test
+    @Config(sdk = [34])
+    fun declaresDataSyncForegroundService() {
+        val requested =
+            app.packageManager
+                .getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
+                .requestedPermissions!!
+                .toList()
+        assertTrue("android.permission.FOREGROUND_SERVICE_DATA_SYNC" in requested)
+        val info =
+            app.packageManager.getServiceInfo(
+                ComponentName(app, "androidx.work.impl.foreground.SystemForegroundService"),
+                0,
+            )
+        assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC, info.foregroundServiceType)
+    }
 }
