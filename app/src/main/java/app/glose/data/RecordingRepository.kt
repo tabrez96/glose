@@ -96,6 +96,16 @@ class RecordingRepository
 
         suspend fun getSegments(recordingId: Long): List<Segment> = segmentDao.getForRecording(recordingId).map { it.toDomain() }
 
+        /** TRANSCRIBING, and clears the reason of an earlier failure. */
+        suspend fun startTranscription(id: Long) = recordingDao.setStatusAndReason(id, RecordingStatus.TRANSCRIBING, null)
+
+        suspend fun finishTranscription(id: Long) = recordingDao.setStatusAndProgress(id, RecordingStatus.READY, 100)
+
+        suspend fun failTranscription(
+            id: Long,
+            reason: String,
+        ) = recordingDao.setStatusAndReason(id, RecordingStatus.FAILED, reason)
+
         suspend fun saveChunk(
             recordingId: Long,
             segments: List<Segment>,

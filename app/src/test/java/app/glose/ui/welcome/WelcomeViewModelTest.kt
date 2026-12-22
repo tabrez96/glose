@@ -94,7 +94,7 @@ class WelcomeViewModelTest {
             val f = fixture()
             f.viewModel.onMicResult(true)
             advanceUntilIdle()
-            f.viewModel.state.first { it.step == WelcomeStep.MODEL }
+            f.viewModel.state.first { it.step == WelcomeStep.MODEL && it.modelStatus != ModelStatus.NotDownloaded }
             assertEquals("BASE", f.dataStore.data.first()[SettingsRepository.SPEECH_MODEL])
             assertTrue(work(SpeechModel.BASE).isNotEmpty())
         }
@@ -106,7 +106,7 @@ class WelcomeViewModelTest {
             f.viewModel.onMicResult(false)
             f.viewModel.onNotNow()
             advanceUntilIdle()
-            f.viewModel.state.first { it.step == WelcomeStep.MODEL }
+            f.viewModel.state.first { it.step == WelcomeStep.MODEL && it.modelStatus != ModelStatus.NotDownloaded }
             assertTrue(work(SpeechModel.BASE).isNotEmpty())
         }
 
