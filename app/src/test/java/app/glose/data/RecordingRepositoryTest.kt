@@ -138,4 +138,29 @@ class RecordingRepositoryTest {
             assertEquals(RecordingStatus.FAILED, recording.status)
             assertEquals("Transcription failed.", recording.failureReason)
         }
+
+    @Test
+    fun updateSegmentTextMarksEdited() =
+        runTest {
+            val id = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            repository.saveChunk(id, listOf(Segment(0, 0, 0, 500, "helo", null, false)), 500, 10)
+            val segmentId = repository.getSegments(id).single().id
+
+            repository.updateSegmentText(segmentId, "hello")
+
+            val segment = repository.getSegments(id).single()
+            assertEquals("hello", segment.text)
+            assertTrue(segment.edited)
+        }
+
+    @Test
+    fun queueTranscriptionSetsQueued() =
+        runTest {
+            val id = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            repository.failTranscription(id, "boom")
+
+            repository.queueTranscription(id)
+
+            assertEquals(RecordingStatus.QUEUED, repository.getRecording(id)!!.status)
+        }
 }

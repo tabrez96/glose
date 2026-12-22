@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +24,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,7 +39,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -54,7 +50,6 @@ import app.glose.domain.recording.LEVEL_BARS
 import app.glose.domain.recording.PauseReason
 import app.glose.domain.recording.recordingStatusAnnouncement
 import app.glose.domain.time.formatElapsed
-import app.glose.ui.theme.ChipTone
 import app.glose.ui.theme.GloseChip
 import app.glose.ui.theme.GloseShapes
 import app.glose.ui.theme.GloseTheme
@@ -188,7 +183,6 @@ private fun LevelBars(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Details(
     state: RecordingUiState,
@@ -200,32 +194,8 @@ private fun Details(
     modifier: Modifier,
 ) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(16.dp))
-        FieldLabel("What's this about? (optional)")
-        OutlinedTextField(context, onContextChange, Modifier.fillMaxWidth(), maxLines = 3, shape = GloseShapes.Card)
-        Spacer(Modifier.height(16.dp))
-        FieldLabel("Mode")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            state.modes.forEach { mode ->
-                val isSelected = mode.id == state.selectedModeId
-                GloseChip(
-                    mode.name,
-                    modifier = Modifier.semantics { selected = isSelected },
-                    tone = if (isSelected) ChipTone.Selected else ChipTone.Neutral,
-                    onClick = { onModeSelected(mode) },
-                )
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        FieldLabel("Words to listen for (optional)")
-        OutlinedTextField(vocabulary, onVocabularyChange, Modifier.fillMaxWidth(), singleLine = true, shape = GloseShapes.Card)
+        DetailsFields(context, vocabulary, state.modes, state.selectedModeId, onContextChange, onVocabularyChange, onModeSelected)
     }
-}
-
-@Composable
-private fun FieldLabel(text: String) {
-    Text(text, style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 0.sp), color = GloseTheme.colors.ink)
-    Spacer(Modifier.height(8.dp))
 }
 
 @Composable

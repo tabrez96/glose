@@ -106,6 +106,15 @@ class RecordingRepository
             reason: String,
         ) = recordingDao.setStatusAndReason(id, RecordingStatus.FAILED, reason)
 
+        /** Saves a corrected segment text and marks the segment edited. */
+        suspend fun updateSegmentText(
+            segmentId: Long,
+            text: String,
+        ) = segmentDao.updateText(segmentId, text)
+
+        /** QUEUED, so a failed recording shows as transcribing again until the worker picks it up. */
+        suspend fun queueTranscription(id: Long) = recordingDao.setStatus(id, RecordingStatus.QUEUED)
+
         suspend fun saveChunk(
             recordingId: Long,
             segments: List<Segment>,
