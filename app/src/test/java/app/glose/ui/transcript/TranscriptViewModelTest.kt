@@ -13,6 +13,7 @@ import app.glose.data.db.GloseDatabase
 import app.glose.domain.model.Recording
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.model.Segment
+import app.glose.domain.prompt.PromptBuilder
 import app.glose.playback.FakeAudioPlayer
 import app.glose.recording.FakeScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -189,6 +191,43 @@ class TranscriptViewModelTest {
             vm.onTryAgain()
             eventually { recordings.getRecording(id)!!.status == RecordingStatus.QUEUED }
             assertEquals(listOf(id), scheduler.retried)
+        }
+
+    @Test
+    fun sendToAiBuildsPreviewForRecordingMode() =
+        runTest {
+            val id = recording()
+            val vm = viewModel()
+            vm.load(id)
+            val collector = scope.launch { vm.sendToAi.collect {} }
+            val learn = modes.getDefault()
+            eventually { vm.sendToAi.value.preview != "" }
+            assertEquals(learn.id, vm.sendToAi.value.selectedModeId)
+            assertEquals(
+                PromptBuilder.build(learn.template, "Mortgage meeting", emptyList(), recordings.getSegments(id)),
+                vm.sendToAi.value.preview,
+            )
+            collector.cancel()
+        }
+
+    @Test
+    fun changingSendModeUpdatesPreview() =
+        runTest {
+            val id = recording()
+            val vm = viewModel()
+            vm.load(id)
+            val collector = scope.launch { vm.sendToAi.collect {} }
+            val learn = modes.getDefault()
+            val meeting = modes.observeModes().first().first { it.id != learn.id }
+            eventually { vm.sendToAi.value.preview != "" }
+            vm.onSendModeSelected(meeting.id)
+            eventually { vm.sendToAi.value.selectedModeId == meeting.id }
+            val preview = vm.sendToAi.value.preview
+            assertTrue(preview.startsWith(meeting.template.substringBefore("{{")))
+            assertEquals(learn.id, recordings.getRecording(id)!!.modeId)
+            vm.openSendToAi()
+            eventually { vm.sendToAi.value.selectedModeId == learn.id }
+            collector.cancel()
         }
 
     @Test

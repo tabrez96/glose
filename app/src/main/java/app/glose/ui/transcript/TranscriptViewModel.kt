@@ -110,6 +110,7 @@ class TranscriptViewModel
         private var ticker: Job? = null
         private val playbackLock = Mutex()
         private var playbackGeneration = 0
+        private val sendModeId = MutableStateFlow<Long?>(null)
 
         val state: StateFlow<TranscriptUiState> =
             recordingId
@@ -156,8 +157,36 @@ class TranscriptViewModel
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TranscriptUiState())
 
+        /** The S05 sheet; collected only while the sheet is open. */
+        val sendToAi: StateFlow<SendToAiState> =
+            recordingId
+                .flatMapLatest { id ->
+                    if (id == null) {
+                        flowOf(SendToAiState())
+                    } else {
+                        combine(
+                            recordings.observeRecording(id),
+                            recordings.observeSegments(id),
+                            modeRepository.observeModes(),
+                            sendModeId,
+                        ) { recording, segments, modes, chosen -> sendToAiState(recording, segments, modes, chosen) }
+                            .onStart { emit(SendToAiState()) }
+                    }
+                }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SendToAiState())
+
+        /** Each opening of the sheet starts on the recording's own mode. */
+        fun openSendToAi() {
+            sendModeId.value = null
+        }
+
+        /** Applies to the request only; the recording keeps its saved mode. */
+        fun onSendModeSelected(id: Long) {
+            sendModeId.value = id
+        }
+
         fun load(id: Long) {
             if (recordingId.value == id) return
+            sendModeId.value = null
             stopPlayback()
             recordingId.value = id
         }
