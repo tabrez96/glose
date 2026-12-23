@@ -34,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -42,6 +43,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,12 +71,14 @@ import app.glose.ui.theme.GloseCard
 import app.glose.ui.theme.GloseChip
 import app.glose.ui.theme.GloseProgressBar
 import app.glose.ui.theme.GloseShapes
+import app.glose.ui.theme.GloseSnackbarHost
 import app.glose.ui.theme.GloseTextButton
 import app.glose.ui.theme.GloseTheme
 import app.glose.ui.theme.HighlightedText
 import app.glose.ui.theme.PrimaryButton
 import app.glose.ui.theme.Spacing
 import app.glose.ui.theme.TabularFigures
+import kotlinx.coroutines.launch
 
 @Composable
 fun TranscriptRoute(
@@ -83,6 +88,9 @@ fun TranscriptRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var sendingToAi by rememberSaveable { mutableStateOf(false) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
     LaunchedEffect(recordingId) { viewModel.load(recordingId) }
     DisposableEffect(Unit) { onDispose { viewModel.stopPlayback() } }
     LaunchedEffect(state.missing) { if (state.missing) onBack() }
@@ -99,9 +107,27 @@ fun TranscriptRoute(
             context.startActivity(Intent.createChooser(intent, null))
         },
         onDelete = viewModel::onDelete,
-        // The Send to AI sheet (S05) is a later ticket.
-        onSendToAi = {},
+        onSendToAi = {
+            viewModel.openSendToAi()
+            sendingToAi = true
+        },
+        snackbarHostState = snackbarHostState,
     )
+    if (sendingToAi) {
+        val send by viewModel.sendToAi.collectAsStateWithLifecycle()
+        SendToAiSheet(
+            state = send,
+            onDismiss = { sendingToAi = false },
+            onModeSelected = viewModel::onSendModeSelected,
+            onCopy = { text ->
+                copyRequest(context, text)
+                sendingToAi = false
+                scope.launch { snackbarHostState.showSnackbar(COPIED_MESSAGE) }
+            },
+            // Share keeps the sheet open, so a cancelled share returns to the preview.
+            onShare = { text -> context.startActivity(Intent.createChooser(shareRequestIntent(text), null)) },
+        )
+    }
 }
 
 @Composable
@@ -117,6 +143,7 @@ fun TranscriptScreen(
     onDelete: () -> Unit,
     onSendToAi: () -> Unit,
     modifier: Modifier = Modifier,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val colors = GloseTheme.colors
     val ready = state.status == TranscriptStatus.READY
@@ -137,51 +164,54 @@ fun TranscriptScreen(
         }
     }
 
-    Column(modifier.fillMaxSize().background(colors.paper)) {
-        TopBar(state, onBack, onEditDetails = { editingDetails = true }, onExport = onExport, onDelete = { confirmingDelete = true })
-        if (!failed) {
-            Text(
-                if (transcribing) "${state.meta} · ${state.modeName}" else state.meta,
-                Modifier.padding(horizontal = 16.dp),
-                style = MaterialTheme.typography.bodySmall,
-                color = colors.muted,
-            )
-            if (ready) ModeChip(state.modeName)
-        }
-        LazyColumn(
-            Modifier.weight(1f),
-            state = listState,
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(Spacing.CardGap),
-        ) {
-            if (transcribing) {
-                item { ProgressCard(state) }
-                if (state.segments.isNotEmpty()) {
-                    item { Text("First part of the transcript:", style = MaterialTheme.typography.bodySmall, color = colors.muted) }
+    Box(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(colors.paper)) {
+            TopBar(state, onBack, onEditDetails = { editingDetails = true }, onExport = onExport, onDelete = { confirmingDelete = true })
+            if (!failed) {
+                Text(
+                    if (transcribing) "${state.meta} · ${state.modeName}" else state.meta,
+                    Modifier.padding(horizontal = 16.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.muted,
+                )
+                if (ready) ModeChip(state.modeName)
+            }
+            LazyColumn(
+                Modifier.weight(1f),
+                state = listState,
+                contentPadding = PaddingValues(16.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.CardGap),
+            ) {
+                if (transcribing) {
+                    item { ProgressCard(state) }
+                    if (state.segments.isNotEmpty()) {
+                        item { Text("First part of the transcript:", style = MaterialTheme.typography.bodySmall, color = colors.muted) }
+                    }
+                }
+                if (failed) {
+                    item { FailedCard(state.failureMessage, onTryAgain) }
+                    item {
+                        Text(
+                            "Tip: allow Glose to run in the background in your phone's battery settings.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.muted,
+                        )
+                    }
+                } else {
+                    items(state.segments, key = { it.id }) { segment ->
+                        SegmentCard(
+                            segment = segment,
+                            words = state.words,
+                            playing = segment.id == state.playingSegmentId,
+                            onTap = { onSegmentTap(segment) },
+                            onEdit = { editing = segment },
+                        )
+                    }
                 }
             }
-            if (failed) {
-                item { FailedCard(state.failureMessage, onTryAgain) }
-                item {
-                    Text(
-                        "Tip: allow Glose to run in the background in your phone's battery settings.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.muted,
-                    )
-                }
-            } else {
-                items(state.segments, key = { it.id }) { segment ->
-                    SegmentCard(
-                        segment = segment,
-                        words = state.words,
-                        playing = segment.id == state.playingSegmentId,
-                        onTap = { onSegmentTap(segment) },
-                        onEdit = { editing = segment },
-                    )
-                }
-            }
+            if (!failed) BottomBar(state, onPlayPause, onSendToAi)
         }
-        if (!failed) BottomBar(state, onPlayPause, onSendToAi)
+        GloseSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 
     editing?.let { segment ->
