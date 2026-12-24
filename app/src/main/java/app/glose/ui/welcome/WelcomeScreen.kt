@@ -49,7 +49,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.glose.domain.model.SpeechModel
-import app.glose.domain.onboarding.modelProgressText
+import app.glose.ui.model.ModelPicker
 import app.glose.ui.theme.ChipTone
 import app.glose.ui.theme.GloseCard
 import app.glose.ui.theme.GloseChip
@@ -287,7 +287,7 @@ internal fun ColumnScope.MicDeniedStep(
 }
 
 @Composable
-private fun ModelStep(
+private fun ColumnScope.ModelStep(
     state: WelcomeUiState,
     onBack: () -> Unit,
     onSelectModel: (SpeechModel) -> Unit,
@@ -304,79 +304,9 @@ private fun ModelStep(
         color = colors.muted,
     )
     Spacer(Modifier.height(16.dp))
-    ModelCard(
-        SpeechModel.BASE,
-        "${SpeechModel.BASE.sizeMb} MB · faster, good for clear speech · about 10 min to process a 1-hour recording " +
-            "on most phones",
-        recommended = true,
-        selected = state.model == SpeechModel.BASE,
-        onClick = { onSelectModel(SpeechModel.BASE) },
-    )
-    Spacer(Modifier.height(12.dp))
-    ModelCard(
-        SpeechModel.SMALL,
-        "${SpeechModel.SMALL.sizeMb} MB · slower, better with accents and specialist words · about 30 min per hour " +
-            "of audio",
-        recommended = false,
-        selected = state.model == SpeechModel.SMALL,
-        onClick = { onSelectModel(SpeechModel.SMALL) },
-    )
-    Spacer(Modifier.height(12.dp))
-    val p = modelProgressText(state.model, state.modelStatus)
-    GloseCard(Modifier.fillMaxWidth(), onClick = if (p.canRetry) onRetry else null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(p.title, Modifier.weight(1f), style = type.labelLarge, color = colors.ink)
-            p.amount?.let {
-                Text(
-                    it,
-                    style = type.bodySmall.copy(fontFeatureSettings = TabularFigures),
-                    color = colors.muted,
-                )
-            }
-        }
-        p.fraction?.let {
-            Spacer(Modifier.height(8.dp))
-            GloseProgressBar(it)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(p.detail, style = type.bodySmall, color = colors.muted)
-    }
+    ModelPicker(state.model, state.modelStatus, onSelectModel, onRetry)
     Spacer(Modifier.height(20.dp))
     PrimaryButton("Start using Glose", onFinish, Modifier.fillMaxWidth())
     Spacer(Modifier.height(12.dp))
     Caption("Step 3 of 3")
-}
-
-@Composable
-private fun ModelCard(
-    model: SpeechModel,
-    description: String,
-    recommended: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = GloseTheme.colors
-    Surface(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clip(GloseShapes.Card)
-                .selectable(selected, role = Role.RadioButton, onClick = onClick),
-        shape = GloseShapes.Card,
-        color = colors.surface,
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) colors.ink else colors.line),
-    ) {
-        Column(Modifier.padding(PaddingValues(horizontal = 16.dp, vertical = 14.dp))) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    model.label,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.titleSmall.copy(fontSize = 18.sp),
-                    color = colors.ink,
-                )
-                if (recommended) GloseChip("Recommended", tone = ChipTone.Progress)
-            }
-            Text(description, style = MaterialTheme.typography.bodySmall, color = colors.muted)
-        }
-    }
 }

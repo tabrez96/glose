@@ -16,6 +16,8 @@ data class Settings(
     val consentReminder: Boolean = true,
     val speechModel: SpeechModel = SpeechModel.BASE,
     val globalVocabulary: String = "",
+    /** The model being downloaded to replace [speechModel], which stays in use until then. */
+    val pendingSpeechModel: SpeechModel? = null,
 )
 
 @Singleton
@@ -42,14 +44,34 @@ class SettingsRepository
             dataStore.edit { it[GLOBAL_VOCABULARY] = vocabulary }
         }
 
+        suspend fun setPendingSpeechModel(model: SpeechModel?) {
+            dataStore.edit {
+                if (model == null) it.remove(PENDING_SPEECH_MODEL) else it[PENDING_SPEECH_MODEL] = model.name
+            }
+        }
+
+        /** Makes the pending model the current one. Returns the model it replaced, or null if none was pending. */
+        suspend fun promotePendingModel(): SpeechModel? {
+            var previous: SpeechModel? = null
+            dataStore.edit {
+                val pending = parseModel(it[PENDING_SPEECH_MODEL]) ?: return@edit
+                previous = parseModel(it[SPEECH_MODEL]) ?: Settings().speechModel
+                it[SPEECH_MODEL] = pending.name
+                it.remove(PENDING_SPEECH_MODEL)
+            }
+            return previous
+        }
+
+        private fun parseModel(raw: String?): SpeechModel? = SpeechModel.entries.firstOrNull { it.name == raw }
+
         private fun Preferences.toSettings(): Settings {
             val defaults = Settings()
-            val rawModel = this[SPEECH_MODEL]
             return Settings(
                 onboardingDone = this[ONBOARDING_DONE] ?: defaults.onboardingDone,
                 consentReminder = this[CONSENT_REMINDER] ?: defaults.consentReminder,
-                speechModel = SpeechModel.entries.firstOrNull { it.name == rawModel } ?: defaults.speechModel,
+                speechModel = parseModel(this[SPEECH_MODEL]) ?: defaults.speechModel,
                 globalVocabulary = this[GLOBAL_VOCABULARY] ?: defaults.globalVocabulary,
+                pendingSpeechModel = parseModel(this[PENDING_SPEECH_MODEL]),
             )
         }
 
@@ -58,5 +80,6 @@ class SettingsRepository
             val CONSENT_REMINDER = booleanPreferencesKey("consentReminder")
             val SPEECH_MODEL = stringPreferencesKey("speechModel")
             val GLOBAL_VOCABULARY = stringPreferencesKey("globalVocabulary")
+            val PENDING_SPEECH_MODEL = stringPreferencesKey("pendingSpeechModel")
         }
     }

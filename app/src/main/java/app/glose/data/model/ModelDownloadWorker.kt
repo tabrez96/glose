@@ -24,6 +24,7 @@ class ModelDownloadWorker
         @Assisted params: WorkerParameters,
         private val downloader: ModelDownloader,
         private val repository: ModelRepository,
+        private val switcher: ModelSwitcher,
     ) : CoroutineWorker(context, params) {
         override suspend fun doWork(): Result {
             val model =
@@ -33,6 +34,7 @@ class ModelDownloadWorker
                 downloader.download(model, repository.modelFile(model)) { bytes, total ->
                     setProgress(workDataOf(KEY_BYTES to bytes, KEY_TOTAL to total))
                 }
+                switcher.completeSwitch(model)
                 Result.success()
             } catch (e: IOException) {
                 if (runAttemptCount < MAX_ATTEMPTS - 1) Result.retry() else Result.failure()
