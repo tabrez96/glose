@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -49,5 +50,45 @@ class SettingsRepositoryTest {
             val store = dataStore()
             store.edit { it[SettingsRepository.SPEECH_MODEL] = "TINY" }
             assertEquals(SpeechModel.BASE, SettingsRepository(store).settings.first().speechModel)
+        }
+
+    @Test
+    fun consentReminderPersistsAcrossInstances() =
+        runTest {
+            val store = dataStore()
+            SettingsRepository(store).setConsentReminder(false)
+            assertEquals(false, SettingsRepository(store).settings.first().consentReminder)
+        }
+
+    @Test
+    fun globalVocabularyPersistsAcrossInstances() =
+        runTest {
+            val store = dataStore()
+            SettingsRepository(store).setGlobalVocabulary("LTV, Kubernetes")
+            assertEquals("LTV, Kubernetes", SettingsRepository(store).settings.first().globalVocabulary)
+        }
+
+    @Test
+    fun pendingModelRoundTripsAndClears() =
+        runTest {
+            val repository = SettingsRepository(dataStore())
+            repository.setPendingSpeechModel(SpeechModel.SMALL)
+            assertEquals(SpeechModel.SMALL, repository.settings.first().pendingSpeechModel)
+            repository.setPendingSpeechModel(null)
+            assertNull(repository.settings.first().pendingSpeechModel)
+        }
+
+    @Test
+    fun promotePendingModelSwapsAndReturnsOld() =
+        runTest {
+            val repository = SettingsRepository(dataStore())
+            assertNull(repository.promotePendingModel())
+            assertEquals(SpeechModel.BASE, repository.settings.first().speechModel)
+            repository.setSpeechModel(SpeechModel.BASE)
+            repository.setPendingSpeechModel(SpeechModel.SMALL)
+            assertEquals(SpeechModel.BASE, repository.promotePendingModel())
+            val after = repository.settings.first()
+            assertEquals(SpeechModel.SMALL, after.speechModel)
+            assertNull(after.pendingSpeechModel)
         }
 }

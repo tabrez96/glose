@@ -24,6 +24,8 @@ import app.glose.ui.recording.RecordingRoute
 import app.glose.ui.recording.RecordingViewModel
 import app.glose.ui.recordings.RecordingsRoute
 import app.glose.ui.recordings.RecordingsViewModel
+import app.glose.ui.settings.SettingsRoute
+import app.glose.ui.settings.SettingsViewModel
 import app.glose.ui.startDestination
 import app.glose.ui.theme.GloseTheme
 import app.glose.ui.transcript.TranscriptRoute
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
     private val recordStartViewModel: RecordStartViewModel by viewModels()
     private val recordingViewModel: RecordingViewModel by viewModels()
     private val transcriptViewModel: TranscriptViewModel by viewModels()
+    private val settingsViewModel: SettingsViewModel by viewModels()
     private val openRecording = MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +87,9 @@ class MainActivity : ComponentActivity() {
                         recording = { onClose -> RecordingRoute(recordingViewModel, onClose) },
                         welcome = { onDone -> WelcomeRoute(welcomeViewModel, onDone) },
                         transcript = { id, onBack -> TranscriptRoute(transcriptViewModel, id, onBack) },
+                        settings = { onMode, onNew, onPeople ->
+                            SettingsRoute(settingsViewModel, onMode, onNew, onPeople)
+                        },
                         startDestination = startDestination(done),
                         navController = navController,
                     )

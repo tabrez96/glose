@@ -34,6 +34,8 @@ object Routes {
     fun speakers(id: Long) = "speakers/$id"
 
     fun modeEditor(id: Long) = "modes/$id"
+
+    fun newMode() = modeEditor(0L) // 0: S06 opens empty, as a new mode
 }
 
 fun startDestination(onboardingDone: Boolean): String = if (onboardingDone) Routes.RECORDINGS else Routes.WELCOME
@@ -61,6 +63,11 @@ fun GloseApp(
     recording: @Composable (onClose: () -> Unit) -> Unit = { PlaceholderScreen("Recording", it) },
     welcome: @Composable (onDone: () -> Unit) -> Unit = {},
     transcript: @Composable (recordingId: Long, onBack: () -> Unit) -> Unit = { _, onBack -> PlaceholderScreen("Transcript", onBack) },
+    settings: @Composable (
+        onOpenMode: (Long) -> Unit,
+        onNewMode: () -> Unit,
+        onOpenPeople: () -> Unit,
+    ) -> Unit = { _, _, _ -> PlaceholderScreen("Settings") },
     startDestination: String = Routes.RECORDINGS,
     navController: NavHostController = rememberNavController(),
 ) {
@@ -72,6 +79,13 @@ fun GloseApp(
             ?.route
     val selected = tabs.indexOfFirst { it.route == route }
     val back: () -> Unit = { navController.popBackStack() }
+    val selectTab: (String) -> Unit = { tabRoute ->
+        navController.navigate(tabRoute) {
+            popUpTo(Routes.RECORDINGS) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
     Scaffold(
         containerColor = GloseTheme.colors.paper,
         bottomBar = {
@@ -79,13 +93,7 @@ fun GloseApp(
                 GloseNavigationBar(
                     items = tabs.map { tab -> NavItem(tab.label, { Text(tab.glyph) }) },
                     selectedIndex = selected,
-                    onSelect = { i ->
-                        navController.navigate(tabs[i].route) {
-                            popUpTo(Routes.RECORDINGS) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
+                    onSelect = { i -> selectTab(tabs[i].route) },
                 )
             }
         },
@@ -102,7 +110,13 @@ fun GloseApp(
                 )
             }
             composable(Routes.PEOPLE) { PlaceholderScreen("People") }
-            composable(Routes.SETTINGS) { PlaceholderScreen("Settings") }
+            composable(Routes.SETTINGS) {
+                settings(
+                    { navController.navigate(Routes.modeEditor(it)) },
+                    { navController.navigate(Routes.newMode()) },
+                    { selectTab(Routes.PEOPLE) },
+                )
+            }
             composable(Routes.RECORDING) {
                 recording {
                     if (!navController.popBackStack(
