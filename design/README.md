@@ -14,7 +14,7 @@ Status: **draft** (UX not approved yet), **approved**, **building** (a ticket fo
 | S04 | [Transcript](screens/S04-transcript/screen.html) (+4 states) · [spec](screens/S04-transcript/spec.md) | building | Read the transcript, listen to any part of it, fix speakers and send it to an AI | T-305, T-314 | 2026-12-10 |
 | S05 | [Send to AI](screens/S05-send-to-ai/screen.html) (+1 states) · [spec](screens/S05-send-to-ai/spec.md) | building | Build the request for an AI and share or copy it | T-294, T-306, T-314 | 2026-12-10 |
 | S06 | [Mode Editor](screens/S06-mode-editor/screen.html) · [spec](screens/S06-mode-editor/spec.md) | building |  | T-307, T-308 | 2026-12-10 |
-| S07 | [Settings](screens/S07-settings/screen.html) · [spec](screens/S07-settings/spec.md) | building | Manage modes, speech model, vocabulary, recording and privacy | T-307 | 2026-12-10 |
+| S07 | [Settings](screens/S07-settings/screen.html) · [spec](screens/S07-settings/spec.md) | built | Manage modes, speech model, vocabulary, recording and privacy | T-307 | 2026-12-10 |
 | S08 | [Name speakers](screens/S08-speakers/screen.html) (+1 states) · [spec](screens/S08-speakers/spec.md) | building | Tell Glose who each new voice is | T-314, T-316 | 2026-12-10 |
 | S09 | [People](screens/S09-people/screen.html) (+2 states) · [spec](screens/S09-people/spec.md) | building | See and forget the people whose voices Glose knows | T-316 | 2026-12-10 |
 | S10 | [Tile and widget](screens/S10-tile-and-widget/screen.html) · [spec](screens/S10-tile-and-widget/spec.md) | building | Start and stop recording in one tap from outside the app | T-309, T-310 | 2026-12-10 |

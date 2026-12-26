@@ -68,6 +68,7 @@ fun GloseApp(
         onNewMode: () -> Unit,
         onOpenPeople: () -> Unit,
     ) -> Unit = { _, _, _ -> PlaceholderScreen("Settings") },
+    modeEditor: @Composable (modeId: Long, onBack: () -> Unit) -> Unit = { _, onBack -> PlaceholderScreen("Mode", onBack) },
     startDestination: String = Routes.RECORDINGS,
     navController: NavHostController = rememberNavController(),
 ) {
@@ -135,8 +136,8 @@ fun GloseApp(
             composable(Routes.SPEAKERS, listOf(navArgument("recordingId") { type = NavType.LongType })) {
                 PlaceholderScreen("Name speakers", back)
             }
-            composable(Routes.MODE_EDITOR, listOf(navArgument("modeId") { type = NavType.LongType })) {
-                PlaceholderScreen("Mode", back)
+            composable(Routes.MODE_EDITOR, listOf(navArgument("modeId") { type = NavType.LongType })) { entry ->
+                modeEditor(entry.arguments?.getLong("modeId") ?: 0L, back)
             }
         }
     }
