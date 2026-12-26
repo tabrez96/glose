@@ -124,6 +124,7 @@ class SettingsViewModelTest {
         runTest {
             val f = fixture()
             f.viewModel.onConsentReminderChange(false)
+            advanceUntilIdle()
             val saved = f.settings.settings.first { !it.consentReminder }
             assertFalse(saved.consentReminder)
         }

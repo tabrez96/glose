@@ -18,6 +18,8 @@ import androidx.navigation.compose.rememberNavController
 import app.glose.data.SettingsRepository
 import app.glose.ui.GloseApp
 import app.glose.ui.Routes
+import app.glose.ui.modes.ModeEditorRoute
+import app.glose.ui.modes.ModeEditorViewModel
 import app.glose.ui.recording.RecordStartHost
 import app.glose.ui.recording.RecordStartViewModel
 import app.glose.ui.recording.RecordingRoute
@@ -48,6 +50,7 @@ class MainActivity : ComponentActivity() {
     private val recordingViewModel: RecordingViewModel by viewModels()
     private val transcriptViewModel: TranscriptViewModel by viewModels()
     private val settingsViewModel: SettingsViewModel by viewModels()
+    private val modeEditorViewModel: ModeEditorViewModel by viewModels()
     private val openRecording = MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,6 +93,7 @@ class MainActivity : ComponentActivity() {
                         settings = { onMode, onNew, onPeople ->
                             SettingsRoute(settingsViewModel, onMode, onNew, onPeople)
                         },
+                        modeEditor = { id, onBack -> ModeEditorRoute(modeEditorViewModel, id, onBack) },
                         startDestination = startDestination(done),
                         navController = navController,
                     )
