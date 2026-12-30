@@ -2,7 +2,9 @@ package app.glose.domain.transcript
 
 import app.glose.domain.model.Recording
 import app.glose.domain.model.Segment
+import app.glose.domain.model.Speaker
 import app.glose.domain.model.SpeechModel
+import app.glose.domain.model.label
 import app.glose.domain.recordings.formatDuration
 import java.time.Instant
 import java.time.ZoneId
@@ -52,3 +54,22 @@ fun exportText(
     title: String,
     texts: List<String>,
 ): String = (listOf(title) + texts.map { it.trim() }.filter { it.isNotEmpty() }).joinToString("\n\n")
+
+/** Text to share with speakers: the title, a blank line, then one "Name (role): text" line per segment. */
+fun exportText(
+    title: String,
+    speakers: List<Speaker>,
+    segments: List<Segment>,
+): String {
+    val byId = speakers.associateBy { it.id }
+    val lines =
+        segments
+            .sortedBy { it.startMs }
+            .mapNotNull { segment ->
+                val text = segment.text.trim()
+                if (text.isEmpty()) return@mapNotNull null
+                val speaker = segment.speakerId?.let { byId[it] }
+                if (speaker == null) text else "${speaker.label()}: $text"
+            }
+    return if (lines.isEmpty()) title else title + "\n\n" + lines.joinToString("\n")
+}

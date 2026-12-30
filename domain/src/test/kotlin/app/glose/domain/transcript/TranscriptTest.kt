@@ -3,6 +3,7 @@ package app.glose.domain.transcript
 import app.glose.domain.model.Recording
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.model.Segment
+import app.glose.domain.model.Speaker
 import app.glose.domain.model.SpeakerStatus
 import app.glose.domain.model.SpeechModel
 import org.junit.Assert.assertEquals
@@ -72,5 +73,56 @@ class TranscriptTest {
     @Test
     fun exportJoinsTitleAndParagraphs() {
         assertEquals("Title\n\nOne\n\nTwo", exportText("Title", listOf(" One ", "  ", "Two")))
+    }
+
+    private fun speaker(
+        id: Long,
+        index: Int,
+        name: String? = null,
+        role: String? = null,
+    ) = Speaker(id, 1, index, name, role, null)
+
+    private fun spoken(
+        id: Long,
+        startMs: Long,
+        text: String,
+        speakerId: Long?,
+    ) = Segment(id, 1, startMs, startMs + 1000, text, speakerId, false)
+
+    @Test
+    fun exportWithSpeakersUsesNameAndRole() {
+        val speakers = listOf(speaker(10, 1, "Priya Nair", "adviser"))
+        assertEquals(
+            "Title\n\nPriya Nair (adviser): Hello",
+            exportText("Title", speakers, listOf(spoken(1, 0, "Hello", 10))),
+        )
+    }
+
+    @Test
+    fun exportUnnamedSpeakerShowsSpeakerN() {
+        val speakers = listOf(speaker(11, 2))
+        assertEquals("T\n\nSpeaker 2: Hi", exportText("T", speakers, listOf(spoken(1, 0, "Hi", 11))))
+    }
+
+    @Test
+    fun exportUnknownSpeakerShowsTextOnly() {
+        val segments = listOf(spoken(1, 0, "One", null), spoken(2, 2000, "Two", 99))
+        assertEquals("T\n\nOne\nTwo", exportText("T", listOf(speaker(10, 1, "Priya")), segments))
+    }
+
+    @Test
+    fun exportSortsByStartAndSkipsBlank() {
+        val segments =
+            listOf(
+                spoken(1, 5000, " Later ", null),
+                spoken(2, 0, "  ", null),
+                spoken(3, 1000, "Earlier", null),
+            )
+        assertEquals("T\n\nEarlier\nLater", exportText("T", emptyList(), segments))
+    }
+
+    @Test
+    fun exportWithoutSegmentsIsTitle() {
+        assertEquals("Title", exportText("Title", emptyList(), emptyList()))
     }
 }
