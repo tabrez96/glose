@@ -13,11 +13,14 @@ import app.glose.recording.FakeRecorder
 import app.glose.recording.FakeScheduler
 import app.glose.recording.RecordingSession
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -41,7 +44,7 @@ class WidgetUpdaterTest {
     private lateinit var db: GloseDatabase
     private lateinit var session: RecordingSession
     private lateinit var updater: WidgetUpdater
-    private val now = 0L
+    private var now = 0L
 
     @Before
     fun setUp() {
@@ -71,6 +74,7 @@ class WidgetUpdaterTest {
     private fun bindDefaults() {
         bind(1, RecordWidget4x1::class.java)
         bind(2, RecordWidget2x2::class.java)
+        bind(4, NothingWidget::class.java)
     }
 
     private fun view(id: Int): View = shadowOf(manager).getViewFor(id)
@@ -115,4 +119,39 @@ class WidgetUpdaterTest {
         bindDefaults()
         assertTrue(updater.hasWidgets())
     }
+
+    @Test
+    fun hasWidgetsTrueForOnlyANothingWidget() {
+        bind(4, NothingWidget::class.java)
+        assertTrue(updater.hasWidgets())
+    }
+
+    @Test
+    fun nothingWidgetTicksWhileRecording() =
+        runTest {
+            bindDefaults()
+            updater.start(backgroundScope)
+            session.start(1, "Learn", "")
+            updater.shown.first { it is WidgetModel.Recording }
+            now = 61_000
+            advanceTimeBy(1_000)
+            runCurrent()
+            assertEquals("Recording, 1 minute 1 second", view(4).findViewById<View>(R.id.nothing_timer_lit).contentDescription)
+        }
+
+    @Test
+    fun nothingWidgetStopsTickingWhenRecordingStops() =
+        runTest {
+            bindDefaults()
+            updater.start(backgroundScope)
+            session.start(1, "Learn", "")
+            updater.shown.first { it is WidgetModel.Recording }
+            session.stop()
+            updater.shown.first { it is WidgetModel.Idle }
+            now = 120_000
+            advanceTimeBy(5_000)
+            runCurrent()
+            assertNotNull(view(4).findViewById<View>(R.id.nothing_ready_label))
+            assertNull(view(4).findViewById<View>(R.id.nothing_timer_lit))
+        }
 }

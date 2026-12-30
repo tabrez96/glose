@@ -13,10 +13,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -43,13 +45,26 @@ class WidgetUpdater
         /** The model last pushed to the widgets. */
         internal val shown: StateFlow<WidgetModel?> = shownState.asStateFlow()
 
-        fun hasWidgets(): Boolean = WidgetSize.entries.any { ids(it).isNotEmpty() }
+        fun hasWidgets(): Boolean = WidgetSize.entries.any { ids(it.provider).isNotEmpty() } || nothingIds().isNotEmpty()
 
         /** Starts pushing changes to the widgets; calling it again does nothing. */
         @Synchronized
         fun start(scope: CoroutineScope = appScope) {
             if (job?.isActive == true) return
-            job = scope.launch { models().collect { push(it) } }
+            job =
+                scope.launch {
+                    models().collectLatest { model ->
+                        push(model)
+                        if (model is WidgetModel.Recording) {
+                            // Cancelled by collectLatest when the next model (paused, idle) arrives.
+                            while (true) {
+                                val elapsed = elapsedClock.nowMs() - model.chronometerBaseMs
+                                delay(1_000 - elapsed.mod(1_000L))
+                                pushNothing(model)
+                            }
+                        }
+                    }
+                }
         }
 
         /** Pushes the current model again, e.g. to a widget that was just placed. */
@@ -65,12 +80,21 @@ class WidgetUpdater
         private fun push(model: WidgetModel) {
             val manager = AppWidgetManager.getInstance(context)
             for (size in WidgetSize.entries) {
-                val ids = ids(size)
+                val ids = ids(size.provider)
                 if (ids.isNotEmpty()) manager.updateAppWidget(ids, widgetViews(context, model, size))
             }
+            pushNothing(model)
             shownState.value = model
         }
 
-        private fun ids(size: WidgetSize): IntArray =
-            AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, size.provider))
+        private fun pushNothing(model: WidgetModel) {
+            val ids = nothingIds()
+            if (ids.isEmpty()) return
+            AppWidgetManager.getInstance(context).updateAppWidget(ids, nothingWidgetViews(context, model, elapsedClock.nowMs()))
+        }
+
+        private fun nothingIds(): IntArray = ids(NothingWidget::class.java)
+
+        private fun ids(provider: Class<*>): IntArray =
+            AppWidgetManager.getInstance(context).getAppWidgetIds(ComponentName(context, provider))
     }
