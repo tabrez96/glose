@@ -4,4 +4,8 @@
     <color name="widget_ink">#1D2440</color>
     <color name="widget_muted">#5B6178</color>
     <color name="widget_record_red">#C8442F</color>
+    <color name="nothing_card">#FFFFFF</color>
+    <color name="nothing_ink">#000000</color>
+    <color name="nothing_muted">#7A7A7A</color>
+    <color name="nothing_unlit">#14000000</color>
 </resources>

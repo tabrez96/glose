@@ -7,5 +7,11 @@
     <string name="widget_4x1_label">Record and last recording</string>
     <string name="widget_2x2_label">Record button</string>
     <string name="widget_4x1_description">Start recording in one tap and see your last recording</string>
+    <string name="widget_nothing_label">Glose (Nothing style)</string>
+    <string name="widget_nothing_description">One-tap recording in a dot-matrix, monochrome style</string>
+    <string name="widget_nothing_ready">READY</string>
+    <string name="widget_nothing_tap">TAP TO RECORD</string>
+    <string name="widget_nothing_rec">REC</string>
+    <string name="widget_nothing_paused">PAUSED</string>
     <string name="widget_2x2_description">Start recording in one tap</string>
 </resources>

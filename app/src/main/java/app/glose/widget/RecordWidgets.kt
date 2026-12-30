@@ -33,3 +33,17 @@ class RecordWidget2x2 : AppWidgetProvider() {
         updater.refresh()
     }
 }
+
+@AndroidEntryPoint
+class NothingWidget : AppWidgetProvider() {
+    @Inject lateinit var updater: WidgetUpdater
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        updater.start()
+        updater.refresh()
+    }
+}
