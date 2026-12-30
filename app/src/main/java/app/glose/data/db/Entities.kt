@@ -128,3 +128,10 @@ fun Segment.toEntity() = SegmentEntity(id, recordingId, startMs, endMs, text, sp
 fun SpeakerEntity.toDomain() = Speaker(id, recordingId, number, name, role, personId)
 
 fun ModeEntity.toDomain() = Mode(id, name, template, builtIn, isDefault, sortOrder)
+
+/** One row of SpeakerDao.observeTallies. */
+data class SpeakerTallyRow(
+    val recordingId: Long,
+    val total: Int,
+    val unnamed: Int,
+)

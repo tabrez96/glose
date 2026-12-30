@@ -30,7 +30,8 @@ class RecordingsScreenScreenshotTest {
         progress: Int = 0,
         excerpt: String? = null,
         words: List<String> = emptyList(),
-    ) = RecordingCard(id, title, meta, status, progress, excerpt, words)
+        newVoices: Int = 0,
+    ) = RecordingCard(id, title, meta, status, progress, excerpt, words, newVoices)
 
     private val main =
         RecordingsUiState(
@@ -44,7 +45,7 @@ class RecordingsScreenScreenshotTest {
                             card(
                                 1,
                                 "Mortgage meeting with adviser",
-                                "10:15 · 48 min · Learn",
+                                "10:15 · 48 min · Learn · 2 speakers",
                                 CardStatus.READY,
                                 excerpt = "“…a tracker with no ERC after year two…”",
                                 words = listOf("tracker", "ERC"),
@@ -55,13 +56,16 @@ class RecordingsScreenScreenshotTest {
                     RecordingSection(
                         DateGroup.THIS_WEEK,
                         listOf(
-                            card(3, "Physio follow-up", "Tue · 22 min · Meeting", CardStatus.READY),
-                            card(4, "Design review", "Mon · 35 min · Meeting", CardStatus.FAILED),
+                            card(3, "Physio follow-up", "Tue · 22 min · Meeting · 2 speakers", CardStatus.READY),
+                            card(4, "Design review", "Mon · 35 min · Meeting · 4 speakers", CardStatus.READY, newVoices = 1),
                         ),
                     ),
                     RecordingSection(
                         DateGroup.EARLIER,
-                        listOf(card(5, "Tue 1 Dec, 09:30", "1 Dec · 12 min · Learn", CardStatus.PAUSED)),
+                        listOf(
+                            card(5, "Tue 1 Dec, 09:30", "1 Dec · 12 min · Learn", CardStatus.PAUSED),
+                            card(6, "Supplier call", "30 Nov · 9 min · Meeting", CardStatus.FAILED),
+                        ),
                     ),
                 ),
         )
@@ -73,7 +77,7 @@ class RecordingsScreenScreenshotTest {
         path: String,
     ) {
         composeRule.setContent {
-            GloseTheme { GloseApp(recordings = { open, record, _ -> RecordingsScreen(state, {}, open, record, record) }) }
+            GloseTheme { GloseApp(recordings = { open, record, _, _ -> RecordingsScreen(state, {}, open, record, record) }) }
         }
         composeRule.onRoot().captureRoboImage(path)
     }

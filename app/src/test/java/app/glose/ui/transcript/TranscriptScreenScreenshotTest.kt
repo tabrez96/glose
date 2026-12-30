@@ -20,7 +20,10 @@ class TranscriptScreenScreenshotTest {
 
     private val modes = listOf(ModeChoice(1, "Learn"), ModeChoice(2, "Meeting"))
 
-    private val ready =
+    private val priya = SpeakerLabel(1, 1, "Priya Nair (adviser)", "P", true)
+    private val you = SpeakerLabel(2, 2, "You", "Y", true)
+
+    private val readyPlain =
         TranscriptUiState(
             loading = false,
             title = "Mortgage meeting",
@@ -49,6 +52,20 @@ class TranscriptScreenScreenshotTest {
             playingSegmentId = 3,
             modes = modes,
             selectedModeId = 1,
+        )
+
+    private val ready =
+        readyPlain.copy(
+            segments = readyPlain.segments.mapIndexed { i, row -> row.copy(speaker = if (i % 2 == 0) priya else you) },
+            speakers = listOf(priya, you),
+        )
+
+    private val unnamed1 = SpeakerLabel(1, 1, "Speaker 1", "1", false)
+    private val unnamed2 = SpeakerLabel(2, 2, "Speaker 2", "2", false)
+    private val readyUnnamed =
+        readyPlain.copy(
+            segments = readyPlain.segments.mapIndexed { i, row -> row.copy(speaker = if (i % 2 == 0) unnamed1 else unnamed2) },
+            speakers = listOf(unnamed1, unnamed2),
         )
 
     private val transcribing =
@@ -88,6 +105,27 @@ class TranscriptScreenScreenshotTest {
     @Test
     @Config(qualifiers = "w390dp-h844dp-night-xhdpi")
     fun readyDark() = capture(ready, "src/test/screenshots/transcript_ready_dark.png")
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun readyUnnamedLight() = capture(readyUnnamed, "src/test/screenshots/transcript_ready_unnamed_light.png")
+
+    private fun captureFixSpeaker(path: String) {
+        composeRule.setContent {
+            GloseTheme {
+                FixSpeakerSheet(ready.segments[1], ready.speakers, onPick = {}, onSomeoneElse = {}, onDismiss = {})
+            }
+        }
+        composeRule.onRoot().captureRoboImage(path)
+    }
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun fixSpeakerLight() = captureFixSpeaker("src/test/screenshots/transcript_fix_speaker_light.png")
+
+    @Test
+    @Config(qualifiers = "w390dp-h844dp-night-xhdpi")
+    fun fixSpeakerDark() = captureFixSpeaker("src/test/screenshots/transcript_fix_speaker_dark.png")
 
     @Test
     @Config(qualifiers = "w390dp-h844dp-xhdpi")

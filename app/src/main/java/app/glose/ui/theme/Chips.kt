@@ -12,7 +12,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-enum class ChipTone { Neutral, Selected, Success, Progress, Recording, Danger }
+enum class ChipTone { Neutral, Selected, Success, Voices, Progress, Recording, Danger }
 
 @Composable
 fun GloseChip(
@@ -27,6 +27,7 @@ fun GloseChip(
             ChipTone.Neutral -> colors.neutral to colors.ink
             ChipTone.Selected -> colors.primary to colors.onPrimary
             ChipTone.Success -> colors.successSoft to colors.successText
+            ChipTone.Voices -> colors.voicesSoft to colors.voicesText
             ChipTone.Progress -> colors.highlightedWord to colors.highlightedWordText
             ChipTone.Recording -> colors.record to colors.onRecord
             ChipTone.Danger -> colors.dangerSoft to colors.dangerText

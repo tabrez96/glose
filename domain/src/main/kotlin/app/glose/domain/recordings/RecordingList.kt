@@ -2,6 +2,7 @@ package app.glose.domain.recordings
 
 import app.glose.domain.model.Recording
 import app.glose.domain.model.RecordingStatus
+import app.glose.domain.model.SpeakerStatus
 import app.glose.domain.vocabulary.highlightRanges
 import app.glose.domain.vocabulary.parseVocabulary
 import java.time.Instant
@@ -24,7 +25,24 @@ data class RecordingCard(
     /** Ready recordings only. */
     val excerpt: String?,
     val words: List<String>,
+    /** Unnamed voices to name; > 0 shows the violet chip instead of Ready. */
+    val newVoices: Int = 0,
 )
+
+/** Speakers of one recording and how many of them have no name yet. */
+data class SpeakerTally(
+    val total: Int,
+    val unnamed: Int,
+)
+
+fun speakerCountText(total: Int): String? =
+    when {
+        total <= 0 -> null
+        total == 1 -> "1 speaker"
+        else -> "$total speakers"
+    }
+
+fun newVoicesText(count: Int): String = if (count == 1) "Name 1 new voice" else "Name $count new voices"
 
 data class RecordingSection(
     val group: DateGroup,
@@ -129,6 +147,7 @@ fun buildSections(
     locale: Locale,
     query: String = "",
     transcriptMatches: Set<Long> = emptySet(),
+    speakerTallies: Map<Long, SpeakerTally> = emptyMap(),
 ): List<RecordingSection> {
     val needle = query.trim()
     val cards =
@@ -142,6 +161,7 @@ fun buildSections(
         val inGroup =
             cards.filter { it.second == group }.map { (recording, _) ->
                 val status = cardStatus(recording.status)
+                val tally = speakerTallies[recording.id]
                 RecordingCard(
                     id = recording.id,
                     title = recordingTitle(recording, zone, locale),
@@ -150,11 +170,18 @@ fun buildSections(
                             timeLabel(recording, group, now, zone, locale),
                             formatDuration(recording.durationMs),
                             modeNames[recording.modeId],
+                            speakerCountText(tally?.total ?: 0),
                         ).joinToString(" · "),
                     status = status,
                     progress = recording.progress,
                     excerpt = if (status == CardStatus.READY) excerpts[recording.id] else null,
                     words = parseVocabulary(recording.vocabulary),
+                    newVoices =
+                        if (status == CardStatus.READY && recording.speakerStatus == SpeakerStatus.NEEDS_NAMES) {
+                            tally?.unnamed ?: 0
+                        } else {
+                            0
+                        },
                 )
             }
         if (inGroup.isEmpty()) null else RecordingSection(group, inGroup)

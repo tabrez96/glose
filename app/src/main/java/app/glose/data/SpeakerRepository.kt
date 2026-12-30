@@ -5,6 +5,7 @@ import app.glose.data.db.SpeakerEntity
 import app.glose.data.db.toDomain
 import app.glose.domain.model.Speaker
 import app.glose.domain.model.SpeakerStatus
+import app.glose.domain.recordings.SpeakerTally
 import app.glose.domain.speakers.SpeakerCluster
 import app.glose.domain.speakers.encodeClipStarts
 import app.glose.domain.speakers.toBytes
@@ -48,4 +49,20 @@ class SpeakerRepository
                 }
             speakerDao.replaceForRecording(recordingId, rows, if (rows.isEmpty()) SpeakerStatus.NONE else SpeakerStatus.NEEDS_NAMES)
         }
+
+        suspend fun setSegmentSpeaker(
+            segmentId: Long,
+            speakerId: Long,
+        ) = speakerDao.setSegmentSpeaker(segmentId, speakerId)
+
+        /** Returns the new speaker's id. */
+        suspend fun addSpeakerForSegment(
+            recordingId: Long,
+            segmentId: Long,
+            startMs: Long,
+        ): Long = speakerDao.addSpeakerForSegment(recordingId, segmentId, startMs)
+
+        /** Speaker counts per recording id; recordings without speakers are absent. */
+        fun observeTallies(): Flow<Map<Long, SpeakerTally>> =
+            speakerDao.observeTallies().map { rows -> rows.associate { it.recordingId to SpeakerTally(it.total, it.unnamed) } }
     }

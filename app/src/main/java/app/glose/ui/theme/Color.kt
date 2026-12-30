@@ -44,6 +44,8 @@ data class GloseColors(
     val dangerText: Color,
     val successSoft: Color,
     val successText: Color,
+    val voicesSoft: Color,
+    val voicesText: Color,
     val speakers: List<Color>,
     val isDark: Boolean,
 )
@@ -70,6 +72,9 @@ val LightGloseColors =
         dangerText = Danger,
         successSoft = SuccessSoft,
         successText = SuccessText,
+        // Not in ux.md; taken from the "Name 1 new voice" chip in S02 screen.png.
+        voicesSoft = Color(0xFFE9E1F7),
+        voicesText = Color(0xFF4B2E83),
         speakers = SpeakerColors,
         isDark = false,
     )
@@ -98,6 +103,9 @@ val DarkGloseColors =
         // Not in ux.md; taken from the Ready chip in S02 states/dark.png.
         successSoft = Color(0xFF1F3A2A),
         successText = Color(0xFFBFE5CC),
+        // Not in ux.md; dark pair for the violet chip, matching the dark success chip approach.
+        voicesSoft = Color(0xFF382C5A),
+        voicesText = Color(0xFFDDD0F7),
         speakers = SpeakerColors,
         isDark = true,
     )

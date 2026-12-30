@@ -9,11 +9,13 @@ import androidx.room.Room
 import app.glose.data.ModeRepository
 import app.glose.data.RecordingRepository
 import app.glose.data.SettingsRepository
+import app.glose.data.SpeakerRepository
 import app.glose.data.db.GloseDatabase
 import app.glose.domain.model.Recording
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.model.Segment
 import app.glose.domain.prompt.PromptBuilder
+import app.glose.domain.speakers.SpeakerCluster
 import app.glose.playback.FakeAudioPlayer
 import app.glose.recording.FakeScheduler
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +56,7 @@ class TranscriptViewModelTest {
 
     private lateinit var db: GloseDatabase
     private lateinit var recordings: RecordingRepository
+    private lateinit var speakers: SpeakerRepository
     private lateinit var modes: ModeRepository
     private lateinit var settings: SettingsRepository
     private val scheduler = FakeScheduler()
@@ -71,6 +74,7 @@ class TranscriptViewModelTest {
                 .allowMainThreadQueries()
                 .build()
         recordings = RecordingRepository(db.recordingDao(), db.segmentDao(), files.root)
+        speakers = SpeakerRepository(db.speakerDao())
         modes = ModeRepository(db.modeDao())
         settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(files.root, "settings.preferences_pb") })
     }
@@ -93,7 +97,16 @@ class TranscriptViewModelTest {
             viewModelStore,
             viewModelFactory {
                 initializer {
-                    TranscriptViewModel(recordings, modes, settings, scheduler, { player }, files.root, Clock.fixed(now, ZoneOffset.UTC))
+                    TranscriptViewModel(
+                        recordings,
+                        speakers,
+                        modes,
+                        settings,
+                        scheduler,
+                        { player },
+                        files.root,
+                        Clock.fixed(now, ZoneOffset.UTC),
+                    )
                 }
             },
         )[TranscriptViewModel::class.java]
@@ -300,5 +313,67 @@ class TranscriptViewModelTest {
             val vm = viewModel()
             vm.loaded(id)
             assertEquals("Mortgage meeting\n\nHello LTV\n\nWorld", vm.shareText())
+        }
+
+    private suspend fun withSpeakers(id: Long) {
+        val ids = recordings.getSegments(id).map { it.id }
+        speakers.saveClusters(
+            id,
+            listOf(
+                SpeakerCluster(listOf(ids[0]), listOf(0L), floatArrayOf(1f)),
+                SpeakerCluster(listOf(ids[1]), listOf(1_000L), floatArrayOf(1f)),
+            ),
+        )
+        db.openHelper.writableDatabase.execSQL("UPDATE speaker SET name = 'Priya Nair', role = 'adviser' WHERE number = 1")
+    }
+
+    @Test
+    fun segmentsCarrySpeakerLabels() =
+        runTest {
+            val id = recording()
+            withSpeakers(id)
+            val state = viewModel().loaded(id)
+            assertEquals(listOf("Priya Nair (adviser)", "Speaker 2"), state.segments.map { it.speaker?.label })
+            assertEquals(listOf("Priya Nair (adviser)", "Speaker 2"), state.speakers.map { it.label })
+        }
+
+    @Test
+    fun changeSpeakerUpdatesSegment() =
+        runTest {
+            val id = recording()
+            withSpeakers(id)
+            val vm = viewModel()
+            val state = vm.loaded(id)
+            vm.onChangeSpeaker(state.segments[0], state.speakers[1].id)
+            eventually {
+                recordings
+                    .getSegments(id)
+                    .map { it.speakerId }
+                    .distinct()
+                    .size == 1
+            }
+            assertEquals(state.speakers[1].id, recordings.getSegments(id)[0].speakerId)
+        }
+
+    @Test
+    fun someoneElseAddsSpeaker() =
+        runTest {
+            val id = recording()
+            withSpeakers(id)
+            val vm = viewModel()
+            val state = vm.loaded(id)
+            vm.onSomeoneElse(state.segments[0])
+            eventually { speakers.getSpeakers(id).size == 3 }
+            assertEquals(3, speakers.getSpeakers(id).last().index)
+        }
+
+    @Test
+    fun shareTextUsesSpeakerLines() =
+        runTest {
+            val id = recording()
+            withSpeakers(id)
+            val vm = viewModel()
+            vm.loaded(id)
+            assertEquals("Mortgage meeting\n\nPriya Nair (adviser): Hello LTV\nSpeaker 2: World", vm.shareText())
         }
 }
