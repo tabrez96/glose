@@ -28,21 +28,26 @@ fun ensureRecordingChannel(context: Context) {
     context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
 }
 
+/** Not 0 (the transcription notification's) nor 1 (the widget's): extras don't count when matching. */
+private const val OPEN_RECORDING_REQUEST = 2
+
+/** Opens the recording screen (S03). */
+fun openRecordingPendingIntent(context: Context): PendingIntent =
+    PendingIntent.getActivity(
+        context,
+        OPEN_RECORDING_REQUEST,
+        Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(MainActivity.EXTRA_OPEN_RECORDING, true),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
 fun buildRecordingNotification(
     context: Context,
     state: RecordingState.Active,
     elapsedMs: Long,
     consentReminder: Boolean = false,
 ): Notification {
-    val open =
-        PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_OPEN_RECORDING, true),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
     val (toggleLabel, toggleAction) =
         if (state.paused) {
             "Resume" to RecordingService.ACTION_RESUME
@@ -61,7 +66,7 @@ fun buildRecordingNotification(
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setCategory(Notification.CATEGORY_SERVICE)
-            .setContentIntent(open)
+            .setContentIntent(openRecordingPendingIntent(context))
             .addAction(action(context, toggleLabel, toggleAction))
             .addAction(action(context, "Stop and save", RecordingService.ACTION_STOP))
     if (consentReminder) {
@@ -103,7 +108,7 @@ private fun action(
             servicePendingIntent(context, action),
         ).build()
 
-private fun servicePendingIntent(
+internal fun servicePendingIntent(
     context: Context,
     action: String,
 ): PendingIntent =
