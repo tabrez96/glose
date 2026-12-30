@@ -189,8 +189,9 @@ class TranscriptViewModelTest {
             val vm = viewModel()
             vm.loaded(id)
             vm.onTryAgain()
-            eventually { recordings.getRecording(id)!!.status == RecordingStatus.QUEUED }
+            eventually { scheduler.retried.isNotEmpty() }
             assertEquals(listOf(id), scheduler.retried)
+            assertEquals(RecordingStatus.QUEUED, recordings.getRecording(id)!!.status)
         }
 
     @Test

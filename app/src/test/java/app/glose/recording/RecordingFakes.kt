@@ -3,6 +3,7 @@ package app.glose.recording
 import app.glose.transcription.TranscriptionScheduler
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.CopyOnWriteArrayList
 
 internal class FakeRecorder : RecorderController {
     val calls = mutableListOf<String>()
@@ -34,13 +35,13 @@ internal class FakeRecorder : RecorderController {
 }
 
 internal class FakeScheduler : TranscriptionScheduler {
-    val enqueued = mutableListOf<Long>()
+    val enqueued: MutableList<Long> = CopyOnWriteArrayList()
 
     override fun enqueue(recordingId: Long) {
         enqueued += recordingId
     }
 
-    val retried = mutableListOf<Long>()
+    val retried: MutableList<Long> = CopyOnWriteArrayList()
 
     override fun retry(recordingId: Long) {
         retried += recordingId
