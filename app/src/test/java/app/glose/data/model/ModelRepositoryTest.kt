@@ -2,6 +2,7 @@ package app.glose.data.model
 
 import androidx.work.WorkManager
 import app.glose.domain.model.ModelStatus
+import app.glose.domain.model.SpeakerEmbeddingModel
 import app.glose.domain.model.SpeechModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -11,6 +12,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -25,9 +27,45 @@ class ModelRepositoryTest {
 
     private fun repository() = ModelRepository(WorkManager.getInstance(RuntimeEnvironment.getApplication()), tmp.root)
 
+    @Before
+    fun clearSpeakerWork() {
+        // WorkManager is process-wide in Robolectric; other tests leave speaker model work behind.
+        val workManager = WorkManager.getInstance(RuntimeEnvironment.getApplication())
+        workManager.cancelUniqueWork(ModelDownloadWorker.SPEAKER_MODEL_WORK).result.get()
+        workManager.pruneWork().result.get()
+    }
+
     @Test
     fun modelFileIsUnderFilesModels() {
         assertEquals(File(tmp.root, "models/ggml-base.bin"), repository().modelFile(SpeechModel.BASE))
+    }
+
+    @Test
+    fun speakerModelLivesInModelsFolder() {
+        val repository = repository()
+        assertEquals(repository.modelsDir, repository.speakerModelFile().parentFile)
+        assertEquals(File(tmp.root, "models/${SpeakerEmbeddingModel.FILE_NAME}"), repository.speakerModelFile())
+    }
+
+    @Test
+    fun downloadSpeakerModelEnqueuesOnce() {
+        val workManager = WorkManager.getInstance(RuntimeEnvironment.getApplication())
+        val repository = ModelRepository(workManager, tmp.root)
+        repository.downloadSpeakerModel()
+        repository.downloadSpeakerModel()
+        val infos = workManager.getWorkInfosForUniqueWork(ModelDownloadWorker.SPEAKER_MODEL_WORK).get()
+        assertEquals(1, infos.size)
+        assertEquals("model-download-SPEAKER", ModelDownloadWorker.SPEAKER_MODEL_WORK)
+    }
+
+    @Test
+    fun downloadSpeakerModelSkipsWhenPresent() {
+        val workManager = WorkManager.getInstance(RuntimeEnvironment.getApplication())
+        val repository = ModelRepository(workManager, tmp.root)
+        repository.speakerModelFile().apply { parentFile.mkdirs() }.writeBytes(ByteArray(3))
+        assertTrue(repository.isSpeakerModelDownloaded())
+        repository.downloadSpeakerModel()
+        assertTrue(workManager.getWorkInfosForUniqueWork(ModelDownloadWorker.SPEAKER_MODEL_WORK).get().isEmpty())
     }
 
     @Test

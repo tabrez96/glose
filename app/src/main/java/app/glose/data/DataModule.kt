@@ -11,6 +11,7 @@ import app.glose.data.db.GloseDatabase
 import app.glose.data.db.ModeDao
 import app.glose.data.db.RecordingDao
 import app.glose.data.db.SegmentDao
+import app.glose.data.db.SpeakerDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -31,6 +32,11 @@ annotation class AppFilesDir
 @Retention(AnnotationRetention.BINARY)
 annotation class ModelBaseUrl
 
+/** Base URL the speaker-embedding model is downloaded from; ends with a slash. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class SpeakerModelBaseUrl
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DataModule {
@@ -50,6 +56,9 @@ object DataModule {
     fun modeDao(db: GloseDatabase): ModeDao = db.modeDao()
 
     @Provides
+    fun speakerDao(db: GloseDatabase): SpeakerDao = db.speakerDao()
+
+    @Provides
     @AppFilesDir
     fun filesDir(
         @ApplicationContext context: Context,
@@ -58,6 +67,10 @@ object DataModule {
     @Provides
     @ModelBaseUrl
     fun modelBaseUrl(): String = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/"
+
+    @Provides
+    @SpeakerModelBaseUrl
+    fun speakerModelBaseUrl(): String = "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/"
 
     @Provides
     @Singleton

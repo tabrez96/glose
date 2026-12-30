@@ -123,6 +123,8 @@ Libraries beyond the stack named in the brief, listed so they are approved expli
 - Transcript screen and playback: `./gradlew :app:testDebugUnitTest --tests 'app.glose.ui.transcript.*' --tests 'app.glose.playback.*'`
 - Screenshot baselines live in `app/src/test/screenshots/`. A new baseline is recorded by CI (it needs the Android platform the build uses): download it from the `roborazzi-images` artifact of the pull request's CI run, review it, and commit the PNG there.
 - Widgets: `./gradlew :app:testDebugUnitTest --tests 'app.glose.widget.*'` and `./gradlew :domain:test --tests 'app.glose.domain.widget.*'`
+- sherpa-onnx: `app/libs/sherpa-onnx-2.0.3.aar` is the published AAR from https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar, SHA-256 `4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50`. Check it with `sha256sum app/libs/sherpa-onnx-2.0.3.aar`.
+- Speakers: `./gradlew :app:testDebugUnitTest --tests 'app.glose.speakers.*'` and `./gradlew :domain:test --tests 'app.glose.domain.speakers.*'`
 - Format: `./gradlew ktlintFormat` to fix, `./gradlew ktlintCheck` to check. C++: `$ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/clang-format --dry-run --Werror whisper/src/main/cpp/*.cpp` (`-i` instead of `--dry-run --Werror` to fix)
 - Everything CI runs: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebug` plus the C++ check
 - Low-memory machines: prefix Gradle with `--no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1g`

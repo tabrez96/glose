@@ -5,6 +5,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.glose.data.AppFilesDir
 import app.glose.domain.model.ModelStatus
+import app.glose.domain.model.SpeakerEmbeddingModel
 import app.glose.domain.model.SpeechModel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,6 +29,20 @@ class ModelRepository
         fun modelFile(model: SpeechModel): File = File(modelsDir, model.fileName)
 
         fun isDownloaded(model: SpeechModel): Boolean = modelFile(model).isFile
+
+        fun speakerModelFile(): File = File(modelsDir, SpeakerEmbeddingModel.FILE_NAME)
+
+        fun isSpeakerModelDownloaded(): Boolean = speakerModelFile().isFile
+
+        /** Starts the speaker model download unless it is on the device or queued or running. Wi-Fi only by default. */
+        fun downloadSpeakerModel(wifiOnly: Boolean = true) {
+            if (isSpeakerModelDownloaded()) return
+            workManager.enqueueUniqueWork(
+                ModelDownloadWorker.SPEAKER_MODEL_WORK,
+                ExistingWorkPolicy.KEEP,
+                ModelDownloadWorker.speakerModelRequest(wifiOnly),
+            )
+        }
 
         /** Starts the download unless the model is on the device or already queued or running. Wi-Fi only by default. */
         fun download(

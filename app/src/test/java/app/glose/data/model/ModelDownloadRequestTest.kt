@@ -22,6 +22,16 @@ class ModelDownloadRequestTest {
     }
 
     @Test
+    fun speakerModelRequestUsesTheSameConstraints() {
+        val speech = ModelDownloadWorker.request(SpeechModel.BASE)
+        val speaker = ModelDownloadWorker.speakerModelRequest()
+        assertEquals("SPEAKER", speaker.workSpec.input.getString(ModelDownloadWorker.KEY_MODEL))
+        assertEquals(speech.workSpec.constraints, speaker.workSpec.constraints)
+        val anyNetwork = ModelDownloadWorker.speakerModelRequest(wifiOnly = false)
+        assertEquals(NetworkType.CONNECTED, anyNetwork.workSpec.constraints.requiredNetworkType)
+    }
+
+    @Test
     fun carriesModelName() {
         val request = ModelDownloadWorker.request(SpeechModel.SMALL)
         assertEquals("SMALL", request.workSpec.input.getString(ModelDownloadWorker.KEY_MODEL))
