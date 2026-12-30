@@ -40,6 +40,9 @@ class RecordingService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var startJob: Job? = null
+    private var endJob: Job? = null
+    private var consentReminder = false
+    private var waitingStarts = 0
     private lateinit var callMonitor: CallMonitor
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
 
@@ -63,7 +66,10 @@ class RecordingService : Service() {
                 if (state !is RecordingState.Active) return@collectLatest
                 while (true) {
                     val elapsed = state.elapsedMs(SystemClock.elapsedRealtime())
-                    notificationManager.notify(RECORDING_NOTIFICATION_ID, buildRecordingNotification(this@RecordingService, state, elapsed))
+                    notificationManager.notify(
+                        RECORDING_NOTIFICATION_ID,
+                        buildRecordingNotification(this@RecordingService, state, elapsed, consentReminder),
+                    )
                     if (state.paused) break
                     delay(1_000)
                 }
@@ -78,29 +84,22 @@ class RecordingService : Service() {
     ): Int {
         when (intent?.action) {
             ACTION_START -> {
-                // A duplicate start must not replace the notification or stop the running recording.
-                if (session.state.value is RecordingState.Active || startJob?.isActive == true) return START_NOT_STICKY
-                try {
-                    val placeholder = RecordingState.Active(0, "", 0, SystemClock.elapsedRealtime())
-                    goForeground(buildRecordingNotification(this, placeholder, 0))
-                } catch (e: Exception) {
-                    // SecurityException without RECORD_AUDIO (Android 14+), or a foreground start that isn't allowed.
-                    stopSelf()
-                    return START_NOT_STICKY
-                }
-                startJob =
+                val fromShortcut = intent.getBooleanExtra(EXTRA_FROM_SHORTCUT, false)
+                val ending = endJob
+                if (ending?.isActive == true) {
+                    // A stop or discard is still finishing: begin once it is done instead of dropping this start.
+                    waitingStarts++
                     scope.launch {
                         try {
-                            val mode = modes.getDefault()
-                            val vocabulary = settings.settings.first().globalVocabulary
-                            if (!session.start(mode.id, mode.name, vocabulary)) stopSelfAndRemove()
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            // Loading the mode or settings failed: nothing is recording, so don't crash the app.
-                            stopSelfAndRemove()
+                            ending.join()
+                        } finally {
+                            waitingStarts--
                         }
+                        begin(fromShortcut, startId)
                     }
+                } else {
+                    begin(fromShortcut, startId)
+                }
             }
 
             ACTION_PAUSE -> {
@@ -115,11 +114,22 @@ class RecordingService : Service() {
             }
 
             ACTION_STOP -> {
-                scope.launch {
-                    startJob?.join()
-                    session.stop()
-                    stopSelfAndRemove()
-                }
+                endJob =
+                    scope.launch {
+                        startJob?.join()
+                        session.stop()
+                        stopSelfAndRemove(startId)
+                    }
+            }
+
+            ACTION_DISCARD -> {
+                endJob =
+                    scope.launch {
+                        startJob?.join()
+                        session.discard(intent.getLongExtra(EXTRA_RECORDING_ID, -1L))
+                        // A stale request leaves the current recording running, so its service stays up.
+                        if (session.state.value is RecordingState.Idle) stopSelfAndRemove(startId)
+                    }
             }
 
             else -> {
@@ -143,9 +153,44 @@ class RecordingService : Service() {
         }
     }
 
-    private fun stopSelfAndRemove() {
+    private fun begin(
+        fromShortcut: Boolean,
+        startId: Int,
+    ) {
+        // A duplicate start must not replace the notification or stop the running recording.
+        if (session.state.value is RecordingState.Active || startJob?.isActive == true) return
+        consentReminder = false
+        try {
+            val placeholder = RecordingState.Active(0, "", 0, SystemClock.elapsedRealtime())
+            goForeground(buildRecordingNotification(this, placeholder, 0))
+        } catch (e: Exception) {
+            // SecurityException without RECORD_AUDIO (Android 14+), or a foreground start that isn't allowed.
+            stopSelf(startId)
+            return
+        }
+        startJob =
+            scope.launch {
+                try {
+                    val mode = modes.getDefault()
+                    val current = settings.settings.first()
+                    consentReminder = fromShortcut && current.consentReminder
+                    if (!session.start(mode.id, mode.name, current.globalVocabulary)) stopSelfAndRemove(startId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Loading the mode or settings failed: nothing is recording, so don't crash the app.
+                    stopSelfAndRemove(startId)
+                }
+            }
+    }
+
+    /**
+     * While a start is queued behind a stop, only the latest command may stop the service, so the queued start isn't cancelled
+     * with it. Otherwise stop outright: an ignored command must not keep an idle service alive.
+     */
+    private fun stopSelfAndRemove(startId: Int) {
         stopForeground(STOP_FOREGROUND_REMOVE)
-        stopSelf()
+        if (waitingStarts > 0) stopSelf(startId) else stopSelf()
     }
 
     companion object {
@@ -153,6 +198,9 @@ class RecordingService : Service() {
         const val ACTION_PAUSE = "app.glose.recording.PAUSE"
         const val ACTION_RESUME = "app.glose.recording.RESUME"
         const val ACTION_STOP = "app.glose.recording.STOP"
+        const val ACTION_DISCARD = "app.glose.recording.DISCARD"
+        const val EXTRA_FROM_SHORTCUT = "app.glose.recording.FROM_SHORTCUT"
+        const val EXTRA_RECORDING_ID = "app.glose.recording.RECORDING_ID"
 
         fun intent(
             context: Context,
@@ -160,9 +208,12 @@ class RecordingService : Service() {
         ): Intent = Intent(context, RecordingService::class.java).setAction(action)
 
         /** Starts recording; returns false without starting when the microphone permission is missing. */
-        fun start(context: Context): Boolean {
+        fun start(
+            context: Context,
+            fromShortcut: Boolean = false,
+        ): Boolean {
             if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
-            context.startForegroundService(intent(context, ACTION_START))
+            context.startForegroundService(intent(context, ACTION_START).putExtra(EXTRA_FROM_SHORTCUT, fromShortcut))
             return true
         }
     }

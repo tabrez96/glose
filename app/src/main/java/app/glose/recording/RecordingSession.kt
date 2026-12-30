@@ -53,7 +53,7 @@ class RecordingSession
                 try {
                     recorder.start(file)
                 } catch (e: Exception) {
-                    recordings.delete(id)
+                    if (!recordings.delete(id)) recordings.setStatus(id, RecordingStatus.FAILED)
                     return@withLock false
                 }
                 _state.value = RecordingState.Active(id, modeName, accumulatedMs = 0, runningSinceMs = elapsedClock.nowMs())
@@ -93,9 +93,29 @@ class RecordingSession
                     recordings.setDurationAndStatus(active.recordingId, durationMs, RecordingStatus.QUEUED)
                     scheduler.enqueue(active.recordingId)
                 } else {
-                    recordings.delete(active.recordingId)
+                    if (!recordings.delete(active.recordingId)) recordings.setStatus(active.recordingId, RecordingStatus.FAILED)
                 }
                 _state.value = RecordingState.Idle
+            }
+
+        /**
+         * Stops and removes recording [recordingId], its row and its audio file; nothing is transcribed. Does nothing while idle
+         * or when a different recording is running (a stale request). Returns false when the audio file couldn't be removed:
+         * the row is kept as FAILED.
+         */
+        suspend fun discard(recordingId: Long): Boolean =
+            mutex.withLock {
+                val active = _state.value as? RecordingState.Active ?: return@withLock true
+                if (active.recordingId != recordingId) return@withLock true
+                try {
+                    recorder.stop()
+                } catch (e: RuntimeException) {
+                    // Nothing usable was written; the file is deleted below anyway.
+                }
+                val removed = recordings.delete(active.recordingId)
+                if (!removed) recordings.setStatus(active.recordingId, RecordingStatus.FAILED)
+                _state.value = RecordingState.Idle
+                removed
             }
 
         /** Shows a newly chosen mode in the notification; does nothing while idle. */

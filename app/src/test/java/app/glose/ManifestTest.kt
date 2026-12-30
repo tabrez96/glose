@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import app.glose.recording.RecordingService
+import app.glose.tile.GloseTileService
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -22,6 +23,18 @@ class ManifestTest {
     fun declaresForegroundMicrophoneService() {
         val info = app.packageManager.getServiceInfo(ComponentName(app, RecordingService::class.java), 0)
         assertEquals(ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE, info.foregroundServiceType)
+    }
+
+    @Test
+    fun declaresQuickSettingsTile() {
+        val info =
+            app.packageManager.getServiceInfo(
+                ComponentName(app, GloseTileService::class.java),
+                PackageManager.GET_META_DATA,
+            )
+        assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", info.permission)
+        assertEquals(R.drawable.ic_tile_record, info.icon)
+        assertTrue(info.exported)
     }
 
     @Test

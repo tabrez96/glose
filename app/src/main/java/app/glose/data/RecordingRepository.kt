@@ -76,13 +76,22 @@ class RecordingRepository
             status: RecordingStatus,
         ) = recordingDao.setDurationAndStatus(id, durationMs, status)
 
-        /** Removes the rows (segments go by cascade) and then the audio file. */
-        suspend fun delete(id: Long) {
-            val recording = recordingDao.get(id) ?: return
-            recordingDao.delete(id)
+        /**
+         * Removes the audio file and then the rows (segments go by cascade). Returns false, keeping the rows so the delete can be
+         * retried, when the file can't be removed.
+         */
+        suspend fun delete(id: Long): Boolean {
+            val recording = recordingDao.get(id) ?: return true
             if (recording.audioPath.isNotBlank()) {
-                withContext(Dispatchers.IO) { File(filesDir, recording.audioPath).delete() }
+                val removed =
+                    withContext(Dispatchers.IO) {
+                        val file = File(filesDir, recording.audioPath)
+                        file.delete() || !file.exists()
+                    }
+                if (!removed) return false
             }
+            recordingDao.delete(id)
+            return true
         }
 
         /** Ids of recordings whose transcript contains [query]; `%` and `_` match literally. */

@@ -192,6 +192,67 @@ class RecordingSessionTest {
         }
 
     @Test
+    fun discardDeletesRowAndFileAndDoesNotEnqueue() =
+        runTest {
+            session.start(1, "Learn", "")
+            val file = recorder.files.single()
+            file.parentFile!!.mkdirs()
+            file.writeBytes(byteArrayOf(1, 2, 3))
+            session.discard(activeId())
+            assertTrue(rows().isEmpty())
+            assertFalse(file.exists())
+            assertTrue(scheduler.enqueued.isEmpty())
+            assertEquals(RecordingState.Idle, session.state.value)
+            assertEquals("stop", recorder.calls.last())
+        }
+
+    @Test
+    fun discardWhenStopFailsStillDeletes() =
+        runTest {
+            session.start(1, "Learn", "")
+            val file = recorder.files.single()
+            file.parentFile!!.mkdirs()
+            file.writeBytes(byteArrayOf(1))
+            recorder.failOnStop = true
+            session.discard(activeId())
+            assertTrue(rows().isEmpty())
+            assertFalse(file.exists())
+            assertEquals(RecordingState.Idle, session.state.value)
+        }
+
+    @Test
+    fun discardKeepsFailedRowWhenFileCantBeRemoved() =
+        runTest {
+            session.start(1, "Learn", "")
+            val blocked = recorder.files.single()
+            blocked.mkdirs()
+            File(blocked, "child").writeText("x")
+            assertFalse(session.discard(activeId()))
+            assertEquals(1, rows().size)
+            assertEquals(RecordingStatus.FAILED, rows().single().status)
+            assertEquals(RecordingState.Idle, session.state.value)
+        }
+
+    @Test
+    fun discardWhileIdleDoesNothing() =
+        runTest {
+            session.discard(1)
+            assertTrue(recorder.calls.isEmpty())
+            assertEquals(RecordingState.Idle, session.state.value)
+        }
+
+    @Test
+    fun discardWithStaleIdKeepsCurrentRecording() =
+        runTest {
+            session.start(1, "Learn", "")
+            val id = activeId()
+            assertTrue(session.discard(id + 1))
+            assertEquals(1, rows().size)
+            assertTrue(session.state.value is RecordingState.Active)
+            assertFalse(recorder.calls.contains("stop"))
+        }
+
+    @Test
     fun commandsWhileIdleDoNothing() =
         runTest {
             session.pause()
