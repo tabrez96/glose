@@ -1,6 +1,8 @@
 package app.glose.data.model
 
 import app.glose.data.ModelBaseUrl
+import app.glose.data.SpeakerModelBaseUrl
+import app.glose.domain.model.SpeakerEmbeddingModel
 import app.glose.domain.model.SpeechModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -15,18 +17,30 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import javax.inject.Inject
 
-/** Downloads a speech model over HTTP. The only network code in the app. */
+/** Downloads the speech and speaker models over HTTP. The only network code in the app. */
 class ModelDownloader
     @Inject
     constructor(
         @ModelBaseUrl private val baseUrl: String,
+        @SpeakerModelBaseUrl private val speakerBaseUrl: String,
     ) {
+        suspend fun download(
+            model: SpeechModel,
+            target: File,
+            onProgress: suspend (bytes: Long, totalBytes: Long) -> Unit,
+        ) = download(baseUrl + model.fileName, target, onProgress)
+
+        suspend fun downloadSpeakerModel(
+            target: File,
+            onProgress: suspend (bytes: Long, totalBytes: Long) -> Unit,
+        ) = download(speakerBaseUrl + SpeakerEmbeddingModel.FILE_NAME, target, onProgress)
+
         /**
          * Writes [target] only when the whole file has arrived and its size matches. Bytes go to `<target>.part`,
          * which is kept after an interruption so the next call resumes with a Range request.
          */
         suspend fun download(
-            model: SpeechModel,
+            url: String,
             target: File,
             onProgress: suspend (bytes: Long, totalBytes: Long) -> Unit,
         ) = withContext(Dispatchers.IO) {
@@ -37,7 +51,7 @@ class ModelDownloader
             val etag = if (etagFile.isFile) etagFile.readText().trim() else ""
             if (part.exists() && etag.isEmpty()) part.delete()
             val offset = if (part.exists()) part.length() else 0L
-            val connection = URL(baseUrl + model.fileName).openConnection() as HttpURLConnection
+            val connection = URL(url).openConnection() as HttpURLConnection
             connection.connectTimeout = 15_000
             connection.readTimeout = 30_000
             connection.instanceFollowRedirects = true

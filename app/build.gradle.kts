@@ -46,6 +46,12 @@ android {
         compose = true
     }
 
+    sourceSets {
+        // Room schemas for the migration test. Robolectric reads the app variant's merged assets, not test assets,
+        // so they are debug assets (never in release builds).
+        getByName("debug") { assets.directories.add("$projectDir/schemas") }
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
@@ -58,6 +64,7 @@ ksp {
 dependencies {
     implementation(project(":domain"))
     implementation(project(":whisper"))
+    implementation(files("libs/sherpa-onnx-${libs.versions.sherpaOnnx.get()}.aar"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -79,6 +86,7 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.room.testing)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)

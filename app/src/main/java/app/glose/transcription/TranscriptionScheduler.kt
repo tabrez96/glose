@@ -2,6 +2,7 @@ package app.glose.transcription
 
 import androidx.work.ExistingWorkPolicy
 import androidx.work.WorkManager
+import app.glose.speakers.DiarizeWorker
 import javax.inject.Inject
 
 interface TranscriptionScheduler {
@@ -18,19 +19,23 @@ class WorkManagerTranscriptionScheduler
     ) : TranscriptionScheduler {
         /** KEEP: a recording already queued or transcribing is never started twice. */
         override fun enqueue(recordingId: Long) {
-            workManager.enqueueUniqueWork(
-                TranscribeWorker.uniqueName(recordingId),
-                ExistingWorkPolicy.KEEP,
-                TranscribeWorker.request(recordingId),
-            )
+            workManager
+                .beginUniqueWork(
+                    TranscribeWorker.uniqueName(recordingId),
+                    ExistingWorkPolicy.KEEP,
+                    TranscribeWorker.request(recordingId),
+                ).then(DiarizeWorker.request(recordingId))
+                .enqueue()
         }
 
         /** REPLACE: a worker that stored FAILED but has not returned yet must not swallow the retry. */
         override fun retry(recordingId: Long) {
-            workManager.enqueueUniqueWork(
-                TranscribeWorker.uniqueName(recordingId),
-                ExistingWorkPolicy.REPLACE,
-                TranscribeWorker.request(recordingId),
-            )
+            workManager
+                .beginUniqueWork(
+                    TranscribeWorker.uniqueName(recordingId),
+                    ExistingWorkPolicy.REPLACE,
+                    TranscribeWorker.request(recordingId),
+                ).then(DiarizeWorker.request(recordingId))
+                .enqueue()
         }
     }

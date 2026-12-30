@@ -1,5 +1,6 @@
 package app.glose.data.model
 
+import app.glose.domain.model.SpeakerEmbeddingModel
 import app.glose.domain.model.SpeechModel
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
@@ -43,7 +44,7 @@ class ModelDownloaderTest {
         }
         s.start()
         server = s
-        return ModelDownloader("http://127.0.0.1:${s.address.port}/")
+        return ModelDownloader("http://127.0.0.1:${s.address.port}/", "http://127.0.0.1:${s.address.port}/")
     }
 
     private fun HttpExchange.body(
@@ -70,6 +71,21 @@ class ModelDownloaderTest {
         }
 
     @Test
+    fun downloadsSpeakerModelFromItsBaseUrl() =
+        runTest {
+            var path: String? = null
+            val downloader =
+                serve {
+                    path = it.requestURI.path
+                    it.body(200, bytes)
+                }
+            val speakerTarget = File(tmp.root, "models/${SpeakerEmbeddingModel.FILE_NAME}")
+            downloader.downloadSpeakerModel(speakerTarget) { _, _ -> }
+            assertEquals("/${SpeakerEmbeddingModel.FILE_NAME}", path)
+            assertArrayEquals(bytes, speakerTarget.readBytes())
+        }
+
+    @Test
     fun interruptedDownloadLeavesOnlyPartFile() =
         runTest {
             val ss = ServerSocket(0)
@@ -84,7 +100,7 @@ class ModelDownloaderTest {
                     out.flush()
                 }
             }.start()
-            val downloader = ModelDownloader("http://127.0.0.1:${ss.localPort}/")
+            val downloader = ModelDownloader("http://127.0.0.1:${ss.localPort}/", "http://127.0.0.1:${ss.localPort}/")
             assertThrows(IOException::class.java) { kotlinx.coroutines.runBlocking { downloader.run() } }
             assertFalse(target.exists())
             assertEquals(half.toLong(), part.length())
