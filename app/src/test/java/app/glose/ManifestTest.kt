@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import app.glose.recording.RecordingService
 import app.glose.tile.GloseTileService
+import app.glose.widget.RecordWidget2x2
+import app.glose.widget.RecordWidget4x1
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -35,6 +37,19 @@ class ManifestTest {
         assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", info.permission)
         assertEquals(R.drawable.ic_tile_record, info.icon)
         assertTrue(info.exported)
+    }
+
+    @Test
+    fun declaresWidgets() {
+        val expected =
+            mapOf(
+                RecordWidget4x1::class.java to R.xml.widget_record_4x1_info,
+                RecordWidget2x2::class.java to R.xml.widget_record_2x2_info,
+            )
+        for ((receiver, xml) in expected) {
+            val info = app.packageManager.getReceiverInfo(ComponentName(app, receiver), PackageManager.GET_META_DATA)
+            assertEquals(xml, info.metaData.getInt("android.appwidget.provider"))
+        }
     }
 
     @Test
