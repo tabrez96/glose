@@ -18,3 +18,6 @@ fun recordingNotificationTitle(
 }
 
 fun recordingNotificationText(modeName: String): String = "$modeName mode. Tap to add what it's about."
+
+/** Same sentence as the consent sheet shown before the first recording. */
+const val CONSENT_REMINDER_NOTIFICATION_TEXT = "Ask the people you're with before recording them. The rules depend on where you are."

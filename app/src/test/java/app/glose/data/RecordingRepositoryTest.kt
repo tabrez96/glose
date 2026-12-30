@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -79,6 +80,20 @@ class RecordingRepositoryTest {
             assertFalse(file.exists())
             assertNull(repository.getRecording(id))
             assertTrue(repository.getSegments(id).isEmpty())
+        }
+
+    @Test
+    fun deleteKeepsRowsWhenTheFileCantBeRemoved() =
+        runTest {
+            val id = repository.create(modeId = 1, vocabulary = "", createdAt = 1)
+            // A non-empty directory at the audio path can't be deleted, like a file in a read-only folder.
+            val blocked = File(files.root, audioPathFor(id)).apply { mkdirs() }
+            File(blocked, "child").writeText("x")
+
+            assertFalse(repository.delete(id))
+
+            assertTrue(blocked.exists())
+            assertNotNull(repository.getRecording(id))
         }
 
     @Test
