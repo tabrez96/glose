@@ -4,6 +4,7 @@ import app.glose.domain.model.Mode
 import app.glose.domain.model.Recording
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.model.Segment
+import app.glose.domain.model.Speaker
 import app.glose.domain.model.SpeakerStatus
 import app.glose.domain.prompt.PromptBuilder
 import org.junit.Assert.assertEquals
@@ -20,7 +21,7 @@ class SendToAiStateTest {
 
     @Test
     fun usesRecordingModeByDefault() {
-        val state = sendToAiState(recording.copy(modeId = 2), segments, modes, null)
+        val state = sendToAiState(recording.copy(modeId = 2), segments, emptyList(), modes, null)
         assertEquals(2, state.selectedModeId)
         assertEquals(PromptBuilder.build(meeting.template, "Mortgage meeting", emptyList(), segments), state.preview)
         assertEquals(listOf("Learn", "Meeting"), state.modes.map { it.name })
@@ -29,25 +30,40 @@ class SendToAiStateTest {
 
     @Test
     fun chosenModeWins() {
-        val state = sendToAiState(recording, segments, modes, 2)
+        val state = sendToAiState(recording, segments, emptyList(), modes, 2)
         assertEquals(2, state.selectedModeId)
         assertEquals(PromptBuilder.build(meeting.template, "Mortgage meeting", emptyList(), segments), state.preview)
     }
 
     @Test
     fun fallsBackToDefaultWhenModeMissing() {
-        val state = sendToAiState(recording.copy(modeId = 99), segments, modes, null)
+        val state = sendToAiState(recording.copy(modeId = 99), segments, emptyList(), modes, null)
         assertEquals(1, state.selectedModeId)
         assertTrue(state.preview.startsWith("Teach me."))
     }
 
     @Test
     fun nullRecordingIsEmpty() {
-        assertEquals(SendToAiState(), sendToAiState(null, segments, modes, null))
+        assertEquals(SendToAiState(), sendToAiState(null, segments, emptyList(), modes, null))
     }
 
     @Test
     fun noModesIsEmpty() {
-        assertEquals(SendToAiState(), sendToAiState(recording, segments, emptyList(), null))
+        assertEquals(SendToAiState(), sendToAiState(recording, segments, emptyList(), emptyList(), null))
+    }
+
+    @Test
+    fun previewListsSpeakersAndLabelsLines() {
+        val speakers = listOf(Speaker(1, 1, 1, "Priya Nair", "adviser", null), Speaker(2, 1, 2, null, null, null))
+        val labelled = listOf(segments[0].copy(speakerId = 1), segments[1].copy(startMs = 52_000, speakerId = 2))
+        val preview = sendToAiState(recording, labelled, speakers, modes, null).preview
+        assertTrue(preview, preview.contains("Priya Nair (adviser); Speaker 2"))
+        assertTrue(preview, preview.contains("[00:00] Priya Nair (adviser): Hello LTV"))
+        assertTrue(preview, preview.contains("[00:52] Speaker 2: World"))
+    }
+
+    @Test
+    fun noSpeakersSaysNotIdentified() {
+        assertTrue(sendToAiState(recording, segments, emptyList(), modes, null).preview.contains(PromptBuilder.NO_SPEAKERS))
     }
 }

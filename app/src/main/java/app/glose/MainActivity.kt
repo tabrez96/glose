@@ -82,14 +82,14 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     GloseApp(
-                        recordings = { onOpen, onOpenRecording, onMicDenied ->
+                        recordings = { onOpen, onOpenRecording, onMicDenied, onNameSpeakers ->
                             RecordStartHost(recordStartViewModel, onOpenRecording, onMicDenied) { onRecord ->
-                                RecordingsRoute(recordingsViewModel, onOpen, onRecord, onOpenRecording)
+                                RecordingsRoute(recordingsViewModel, onOpen, onRecord, onOpenRecording, onNameSpeakers)
                             }
                         },
                         recording = { onClose -> RecordingRoute(recordingViewModel, onClose) },
                         welcome = { onDone -> WelcomeRoute(welcomeViewModel, onDone) },
-                        transcript = { id, onBack -> TranscriptRoute(transcriptViewModel, id, onBack) },
+                        transcript = { id, onBack, onNameSpeakers -> TranscriptRoute(transcriptViewModel, id, onBack, onNameSpeakers) },
                         settings = { onMode, onNew, onPeople ->
                             SettingsRoute(settingsViewModel, onMode, onNew, onPeople)
                         },

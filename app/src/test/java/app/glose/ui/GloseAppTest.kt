@@ -30,11 +30,12 @@ class GloseAppTest {
         val nav = navController ?: rememberNavController()
         GloseTheme {
             GloseApp(
-                recordings = { onOpen, onRecord, _ ->
+                recordings = { onOpen, onRecord, _, onNameSpeakers ->
                     Column {
                         Text("recordings slot")
                         TextButton(onClick = onRecord) { Text("go record") }
                         TextButton(onClick = { onOpen(5) }) { Text("go open") }
+                        TextButton(onClick = { onNameSpeakers(5) }) { Text("go name") }
                     }
                 },
                 welcome = { onDone -> TextButton(onClick = onDone) { Text("finish welcome") } },
@@ -71,6 +72,13 @@ class GloseAppTest {
     }
 
     @Test
+    fun nameSpeakersOpensS08() {
+        show()
+        composeRule.onNodeWithText("go name").performClick()
+        composeRule.onNodeWithTag("screen:Name speakers").assertExists()
+    }
+
+    @Test
     fun startDestinationDependsOnOnboarding() {
         assertEquals(Routes.WELCOME, startDestination(false))
         assertEquals(Routes.RECORDINGS, startDestination(true))
@@ -83,7 +91,7 @@ class GloseAppTest {
             nav = rememberNavController()
             GloseTheme {
                 GloseApp(
-                    recordings = { _, _, _ -> Text("recordings slot") },
+                    recordings = { _, _, _, _ -> Text("recordings slot") },
                     welcome = { onDone -> TextButton(onClick = onDone) { Text("finish welcome") } },
                     startDestination = Routes.WELCOME,
                     navController = nav,

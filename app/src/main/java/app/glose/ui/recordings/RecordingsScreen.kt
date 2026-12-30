@@ -36,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.glose.domain.recordings.CardStatus
 import app.glose.domain.recordings.DateGroup
 import app.glose.domain.recordings.RecordingCard
+import app.glose.domain.recordings.newVoicesText
 import app.glose.ui.theme.ChipTone
 import app.glose.ui.theme.ExtendedRecordButton
 import app.glose.ui.theme.GloseCard
@@ -53,9 +54,10 @@ fun RecordingsRoute(
     onOpenTranscript: (Long) -> Unit,
     onRecord: () -> Unit,
     onOpenRecording: () -> Unit,
+    onNameSpeakers: (Long) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    RecordingsScreen(state, viewModel::onQueryChange, onOpenTranscript, onRecord, onOpenRecording)
+    RecordingsScreen(state, viewModel::onQueryChange, onOpenTranscript, onRecord, onOpenRecording, onNameSpeakers = onNameSpeakers)
 }
 
 @Composable
@@ -66,6 +68,7 @@ fun RecordingsScreen(
     onRecord: () -> Unit,
     onOpenRecording: () -> Unit,
     modifier: Modifier = Modifier,
+    onNameSpeakers: (Long) -> Unit = {},
 ) {
     val colors = GloseTheme.colors
     Box(modifier.fillMaxSize().background(colors.paper)) {
@@ -90,7 +93,7 @@ fun RecordingsScreen(
                 }
 
                 else -> {
-                    RecordingList(state, onOpenTranscript, onOpenRecording)
+                    RecordingList(state, onOpenTranscript, onOpenRecording, onNameSpeakers)
                 }
             }
         }
@@ -186,6 +189,7 @@ private fun RecordingList(
     state: RecordingsUiState,
     onOpenTranscript: (Long) -> Unit,
     onOpenRecording: () -> Unit,
+    onNameSpeakers: (Long) -> Unit,
 ) {
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
         state.sections.forEach { section ->
@@ -200,6 +204,7 @@ private fun RecordingList(
             items(section.cards, key = { it.id }) { card ->
                 RecordingCardItem(
                     card,
+                    onNameSpeakers = { onNameSpeakers(card.id) },
                     onClick = {
                         if (card.status == CardStatus.RECORDING || card.status == CardStatus.PAUSED) {
                             onOpenRecording()
@@ -217,6 +222,7 @@ private fun RecordingList(
 @Composable
 private fun RecordingCardItem(
     card: RecordingCard,
+    onNameSpeakers: () -> Unit,
     onClick: () -> Unit,
 ) {
     val colors = GloseTheme.colors
@@ -239,7 +245,7 @@ private fun RecordingCardItem(
                 )
             }
             Spacer(Modifier.padding(start = 8.dp))
-            StatusChip(card)
+            StatusChip(card, onNameSpeakers)
         }
         if (card.status == CardStatus.TRANSCRIBING) {
             Spacer(Modifier.height(12.dp))
@@ -253,12 +259,33 @@ private fun RecordingCardItem(
 }
 
 @Composable
-private fun StatusChip(card: RecordingCard) {
+private fun StatusChip(
+    card: RecordingCard,
+    onNameSpeakers: () -> Unit,
+) {
     when (card.status) {
-        CardStatus.RECORDING -> GloseChip("Recording", tone = ChipTone.Recording)
-        CardStatus.PAUSED -> GloseChip("Paused", tone = ChipTone.Neutral)
-        CardStatus.TRANSCRIBING -> GloseChip("Transcribing ${card.progress}%", tone = ChipTone.Progress)
-        CardStatus.READY -> GloseChip("Ready", tone = ChipTone.Success)
-        CardStatus.FAILED -> GloseChip("Failed", tone = ChipTone.Danger)
+        CardStatus.RECORDING -> {
+            GloseChip("Recording", tone = ChipTone.Recording)
+        }
+
+        CardStatus.PAUSED -> {
+            GloseChip("Paused", tone = ChipTone.Neutral)
+        }
+
+        CardStatus.TRANSCRIBING -> {
+            GloseChip("Transcribing ${card.progress}%", tone = ChipTone.Progress)
+        }
+
+        CardStatus.READY -> {
+            if (card.newVoices > 0) {
+                GloseChip(newVoicesText(card.newVoices), tone = ChipTone.Voices, onClick = onNameSpeakers)
+            } else {
+                GloseChip("Ready", tone = ChipTone.Success)
+            }
+        }
+
+        CardStatus.FAILED -> {
+            GloseChip("Failed", tone = ChipTone.Danger)
+        }
     }
 }

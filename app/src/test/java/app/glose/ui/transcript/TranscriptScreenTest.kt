@@ -3,13 +3,17 @@ package app.glose.ui.transcript
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -50,6 +54,9 @@ class TranscriptScreenTest {
     private var tapped: SegmentRow? = null
     private var edited: Pair<SegmentRow, String>? = null
     private var tryAgain = 0
+    private var changed: Pair<SegmentRow, Long>? = null
+    private var someoneElse: SegmentRow? = null
+    private var nameSpeakers = 0
 
     private fun show(state: TranscriptUiState = ready) =
         composeRule.setContent {
@@ -65,6 +72,9 @@ class TranscriptScreenTest {
                     onExport = {},
                     onDelete = {},
                     onSendToAi = {},
+                    onChangeSpeaker = { row, id -> changed = row to id },
+                    onSomeoneElse = { someoneElse = it },
+                    onNameSpeakers = { nameSpeakers++ },
                 )
             }
         }
@@ -121,5 +131,91 @@ class TranscriptScreenTest {
     fun editedLabelShown() {
         show()
         composeRule.onNodeWithText("Edited").assertIsDisplayed()
+    }
+
+    private val priya = SpeakerLabel(1, 1, "Priya Nair (adviser)", "P", true)
+    private val you = SpeakerLabel(2, 2, "Speaker 2", "2", false)
+    private val withSpeakers =
+        ready.copy(
+            segments = listOf(segments[0].copy(speaker = priya), segments[1].copy(speaker = you)),
+            speakers = listOf(priya, you),
+        )
+
+    @Test
+    fun changeSpeakerOpensSheetAndPicks() {
+        show(withSpeakers)
+        composeRule.onNodeWithText("Sounds good.").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Change speaker").performClick()
+        composeRule.onNodeWithText("Who said this?").assertIsDisplayed()
+        composeRule.onNodeWithText("00:52 · “Sounds good.”").assertIsDisplayed()
+        composeRule.onNode(isSelectable() and hasText("Priya Nair (adviser)")).performClick()
+        assertEquals(2L to 1L, changed?.let { it.first.id to it.second })
+        composeRule.onNodeWithText("Who said this?").assertDoesNotExist()
+    }
+
+    @Test
+    fun someoneElseCreatesNewSpeaker() {
+        show(withSpeakers)
+        composeRule.onNodeWithText("Sounds good.").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Change speaker").performClick()
+        composeRule.onNodeWithText("Someone else…").performClick()
+        assertEquals(2L, someoneElse?.id)
+        composeRule.onNodeWithText("Who said this?").assertDoesNotExist()
+    }
+
+    @Test
+    fun changeSpeakerIsATalkBackAction() {
+        show(withSpeakers)
+        val node = composeRule.onNodeWithText("Sounds good.").fetchSemanticsNode()
+        assertTrue(
+            node.config
+                .getOrNull(SemanticsActions.CustomActions)
+                .orEmpty()
+                .any { it.label == "Change speaker" },
+        )
+    }
+
+    @Test
+    fun noChangeSpeakerWithoutSpeakers() {
+        show()
+        composeRule.onNodeWithText("Sounds good.").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Edit text").assertIsDisplayed()
+        composeRule.onNodeWithText("Change speaker").assertDoesNotExist()
+        val node = composeRule.onNodeWithText("Sounds good.").fetchSemanticsNode()
+        assertTrue(
+            node.config
+                .getOrNull(SemanticsActions.CustomActions)
+                .orEmpty()
+                .none { it.label == "Change speaker" },
+        )
+    }
+
+    @Test
+    fun noChangeSpeakerWhileTranscribing() {
+        show(withSpeakers.copy(status = TranscriptStatus.TRANSCRIBING))
+        composeRule.onNodeWithText("The LTV is eighty percent.").performTouchInput { longClick() }
+        composeRule.onNodeWithText("Edit text").assertIsDisplayed()
+        composeRule.onNodeWithText("Change speaker").assertDoesNotExist()
+    }
+
+    @Test
+    fun nameSpeakersInOverflow() {
+        show(withSpeakers)
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Name speakers").performClick()
+        assertEquals(1, nameSpeakers)
+    }
+
+    @Test
+    fun noNameSpeakersWithoutSpeakers() {
+        show()
+        composeRule.onNodeWithContentDescription("More options").performClick()
+        composeRule.onNodeWithText("Name speakers").assertDoesNotExist()
+    }
+
+    @Test
+    fun speakerChipsFollowModeChip() {
+        show(withSpeakers)
+        composeRule.onAllNodesWithText("Priya Nair (adviser)").assertCountEquals(2)
     }
 }

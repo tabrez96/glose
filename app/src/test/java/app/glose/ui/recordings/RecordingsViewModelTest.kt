@@ -3,6 +3,7 @@ package app.glose.ui.recordings
 import androidx.room.Room
 import app.glose.data.ModeRepository
 import app.glose.data.RecordingRepository
+import app.glose.data.SpeakerRepository
 import app.glose.data.db.GloseDatabase
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.model.Segment
@@ -51,7 +52,12 @@ class RecordingsViewModelTest {
                 .build()
         repository = RecordingRepository(db.recordingDao(), db.segmentDao(), files.root)
         viewModel =
-            RecordingsViewModel(repository, ModeRepository(db.modeDao()), Clock.fixed(now, ZoneOffset.UTC))
+            RecordingsViewModel(
+                repository,
+                ModeRepository(db.modeDao()),
+                SpeakerRepository(db.speakerDao()),
+                Clock.fixed(now, ZoneOffset.UTC),
+            )
     }
 
     @After

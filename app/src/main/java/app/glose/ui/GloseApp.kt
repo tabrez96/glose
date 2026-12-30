@@ -59,10 +59,15 @@ fun GloseApp(
         onOpenTranscript: (Long) -> Unit,
         onOpenRecording: () -> Unit,
         onMicDenied: () -> Unit,
+        onNameSpeakers: (Long) -> Unit,
     ) -> Unit,
     recording: @Composable (onClose: () -> Unit) -> Unit = { PlaceholderScreen("Recording", it) },
     welcome: @Composable (onDone: () -> Unit) -> Unit = {},
-    transcript: @Composable (recordingId: Long, onBack: () -> Unit) -> Unit = { _, onBack -> PlaceholderScreen("Transcript", onBack) },
+    transcript: @Composable (
+        recordingId: Long,
+        onBack: () -> Unit,
+        onNameSpeakers: (Long) -> Unit,
+    ) -> Unit = { _, onBack, _ -> PlaceholderScreen("Transcript", onBack) },
     settings: @Composable (
         onOpenMode: (Long) -> Unit,
         onNewMode: () -> Unit,
@@ -108,6 +113,7 @@ fun GloseApp(
                     { id -> navController.navigate(Routes.transcript(id)) },
                     { navController.navigate(Routes.RECORDING) { launchSingleTop = true } },
                     { navController.navigate(Routes.MIC_DENIED) },
+                    { id -> navController.navigate(Routes.speakers(id)) },
                 )
             }
             composable(Routes.PEOPLE) { PlaceholderScreen("People") }
@@ -131,7 +137,7 @@ fun GloseApp(
             }
             composable(Routes.MIC_DENIED) { MicDeniedScreen(back) }
             composable(Routes.TRANSCRIPT, listOf(navArgument("recordingId") { type = NavType.LongType })) { entry ->
-                transcript(entry.arguments?.getLong("recordingId") ?: 0L, back)
+                transcript(entry.arguments?.getLong("recordingId") ?: 0L, back) { id -> navController.navigate(Routes.speakers(id)) }
             }
             composable(Routes.SPEAKERS, listOf(navArgument("recordingId") { type = NavType.LongType })) {
                 PlaceholderScreen("Name speakers", back)

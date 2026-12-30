@@ -7,25 +7,29 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -61,6 +65,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -85,6 +90,7 @@ fun TranscriptRoute(
     viewModel: TranscriptViewModel,
     recordingId: Long,
     onBack: () -> Unit,
+    onNameSpeakers: (Long) -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -103,14 +109,20 @@ fun TranscriptRoute(
         onSaveDetails = viewModel::onSaveDetails,
         onTryAgain = viewModel::onTryAgain,
         onExport = {
-            val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, viewModel.shareText())
-            context.startActivity(Intent.createChooser(intent, null))
+            scope.launch {
+                val text = viewModel.shareText()
+                val intent = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                context.startActivity(Intent.createChooser(intent, null))
+            }
         },
         onDelete = viewModel::onDelete,
         onSendToAi = {
             viewModel.openSendToAi()
             sendingToAi = true
         },
+        onChangeSpeaker = viewModel::onChangeSpeaker,
+        onSomeoneElse = viewModel::onSomeoneElse,
+        onNameSpeakers = { onNameSpeakers(recordingId) },
         snackbarHostState = snackbarHostState,
     )
     if (sendingToAi) {
@@ -142,6 +154,9 @@ fun TranscriptScreen(
     onExport: () -> Unit,
     onDelete: () -> Unit,
     onSendToAi: () -> Unit,
+    onChangeSpeaker: (SegmentRow, Long) -> Unit = { _, _ -> },
+    onSomeoneElse: (SegmentRow) -> Unit = {},
+    onNameSpeakers: () -> Unit = {},
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -150,6 +165,8 @@ fun TranscriptScreen(
     val transcribing = state.status == TranscriptStatus.TRANSCRIBING
     val failed = state.status == TranscriptStatus.FAILED
     var editing by remember { mutableStateOf<SegmentRow?>(null) }
+    val canFixSpeakers = ready && state.speakers.isNotEmpty()
+    var fixing by remember { mutableStateOf<SegmentRow?>(null) }
     var editingDetails by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -166,7 +183,15 @@ fun TranscriptScreen(
 
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().background(colors.paper)) {
-            TopBar(state, onBack, onEditDetails = { editingDetails = true }, onExport = onExport, onDelete = { confirmingDelete = true })
+            TopBar(
+                state,
+                onBack,
+                canFixSpeakers = canFixSpeakers,
+                onEditDetails = { editingDetails = true },
+                onNameSpeakers = onNameSpeakers,
+                onExport = onExport,
+                onDelete = { confirmingDelete = true },
+            )
             if (!failed) {
                 Text(
                     if (transcribing) "${state.meta} · ${state.modeName}" else state.meta,
@@ -174,7 +199,7 @@ fun TranscriptScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.muted,
                 )
-                if (ready) ModeChip(state.modeName)
+                if (ready) TranscriptChips(state.modeName, state.speakers)
             }
             LazyColumn(
                 Modifier.weight(1f),
@@ -204,6 +229,8 @@ fun TranscriptScreen(
                             words = state.words,
                             playing = segment.id == state.playingSegmentId,
                             onTap = { onSegmentTap(segment) },
+                            canFixSpeaker = canFixSpeakers,
+                            onChangeSpeaker = { fixing = segment },
                             onEdit = { editing = segment },
                         )
                     }
@@ -214,6 +241,15 @@ fun TranscriptScreen(
         GloseSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter).padding(16.dp))
     }
 
+    fixing?.let { segment ->
+        FixSpeakerSheet(
+            segment,
+            state.speakers,
+            onPick = { onChangeSpeaker(segment, it) },
+            onSomeoneElse = { onSomeoneElse(segment) },
+            onDismiss = { fixing = null },
+        )
+    }
     editing?.let { segment ->
         EditTextSheet(segment, onDismiss = { editing = null }, onSave = { onEditText(segment, it) })
     }
@@ -241,7 +277,9 @@ fun TranscriptScreen(
 private fun TopBar(
     state: TranscriptUiState,
     onBack: () -> Unit,
+    canFixSpeakers: Boolean,
     onEditDetails: () -> Unit,
+    onNameSpeakers: () -> Unit,
     onExport: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -273,6 +311,15 @@ private fun TopBar(
                             onEditDetails()
                         },
                     )
+                    if (canFixSpeakers) {
+                        DropdownMenuItem(
+                            text = { Text("Name speakers") },
+                            onClick = {
+                                menuOpen = false
+                                onNameSpeakers()
+                            },
+                        )
+                    }
                     if (state.status == TranscriptStatus.READY) {
                         DropdownMenuItem(
                             text = { Text("Export text") },
@@ -295,11 +342,18 @@ private fun TopBar(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ModeChip(modeName: String) {
-    FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun TranscriptChips(
+    modeName: String,
+    speakers: List<SpeakerLabel>,
+) {
+    // One scrolling row, so many speakers can't take the height the transcript list needs.
+    Row(
+        Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         GloseChip(modeName)
+        speakers.forEach { GloseChip(it.label) }
     }
 }
 
@@ -356,6 +410,8 @@ private fun SegmentCard(
     words: List<String>,
     playing: Boolean,
     onTap: () -> Unit,
+    canFixSpeaker: Boolean,
+    onChangeSpeaker: () -> Unit,
     onEdit: () -> Unit,
 ) {
     val colors = GloseTheme.colors
@@ -371,7 +427,15 @@ private fun SegmentCard(
                 .semantics {
                     role = Role.Button
                     customActions =
-                        listOf(
+                        listOfNotNull(
+                            if (canFixSpeaker) {
+                                CustomAccessibilityAction("Change speaker") {
+                                    onChangeSpeaker()
+                                    true
+                                }
+                            } else {
+                                null
+                            },
                             CustomAccessibilityAction("Edit text") {
                                 onEdit()
                                 true
@@ -379,9 +443,23 @@ private fun SegmentCard(
                         )
                 }.padding(horizontal = 16.dp, vertical = 14.dp),
         ) {
-            Row {
-                if (segment.edited) Text("Edited", style = MaterialTheme.typography.bodySmall, color = colors.muted)
-                Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    segment.speaker?.let { speaker ->
+                        SpeakerAvatar(speaker, 20.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            speaker.label,
+                            Modifier.weight(1f, fill = false),
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (speaker.named) colors.ink else colors.muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (segment.edited) Spacer(Modifier.width(8.dp))
+                    }
+                    if (segment.edited) Text("Edited", style = MaterialTheme.typography.bodySmall, color = colors.muted)
+                }
                 Text(
                     segment.time,
                     style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = TabularFigures),
@@ -392,6 +470,15 @@ private fun SegmentCard(
             HighlightedText(segment.text, words, style = MaterialTheme.typography.bodyMedium.copy(color = colors.ink))
         }
         DropdownMenu(menuOpen, { menuOpen = false }) {
+            if (canFixSpeaker) {
+                DropdownMenuItem(
+                    text = { Text("Change speaker") },
+                    onClick = {
+                        menuOpen = false
+                        onChangeSpeaker()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text("Edit text") },
                 onClick = {
@@ -547,4 +634,112 @@ private fun SheetButtons(
         GloseTextButton("Cancel", onCancel)
         PrimaryButton("Save", onSave, enabled = saveEnabled)
     }
+}
+
+@Composable
+private fun SpeakerAvatar(
+    speaker: SpeakerLabel,
+    size: Dp,
+) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(speakerColor(GloseTheme.colors.speakers, speaker.number))
+            .clearAndSetSemantics {},
+        contentAlignment = Alignment.Center,
+    ) {
+        // Same colours and white text in both themes (ux.md).
+        Text(speaker.initial, color = Color.White, fontSize = if (size < 32.dp) 11.sp else 17.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun FixSpeakerSheet(
+    segment: SegmentRow,
+    speakers: List<SpeakerLabel>,
+    onPick: (Long) -> Unit,
+    onSomeoneElse: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = GloseTheme.colors
+    GloseBottomSheet(onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Text("Who said this?", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = colors.ink)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "${segment.time} · “${segment.text}”",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(16.dp))
+            speakers.forEach { speaker ->
+                val current = segment.speaker?.id == speaker.id
+                SheetRow(
+                    Modifier
+                        .background(colors.surface)
+                        .border(if (current) 2.dp else 1.dp, if (current) colors.primary else colors.line, GloseShapes.Card)
+                        .selectable(selected = current, role = Role.RadioButton) {
+                            onPick(speaker.id)
+                            onDismiss()
+                        },
+                ) {
+                    SpeakerAvatar(speaker, 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        speaker.label,
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (speaker.named) colors.ink else colors.muted,
+                    )
+                    if (current) Text("✓", color = colors.ink, modifier = Modifier.clearAndSetSemantics {})
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+            SheetRow(
+                Modifier
+                    .background(colors.surface)
+                    .border(1.dp, colors.line, GloseShapes.Card)
+                    .clickable(role = Role.Button) {
+                        onSomeoneElse()
+                        onDismiss()
+                    },
+            ) {
+                Box(
+                    Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(colors.line)
+                        .clearAndSetSemantics {},
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("+", color = colors.ink, fontSize = 20.sp)
+                }
+                Spacer(Modifier.width(12.dp))
+                Text("Someone else…", style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { GloseTextButton("Cancel", onDismiss) }
+        }
+    }
+}
+
+@Composable
+private fun SheetRow(
+    modifier: Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 68.dp)
+            .clip(GloseShapes.Card)
+            .then(modifier)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }

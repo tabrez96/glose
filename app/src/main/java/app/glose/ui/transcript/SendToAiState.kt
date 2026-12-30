@@ -3,6 +3,7 @@ package app.glose.ui.transcript
 import app.glose.domain.model.Mode
 import app.glose.domain.model.Recording
 import app.glose.domain.model.Segment
+import app.glose.domain.model.Speaker
 import app.glose.domain.prompt.PromptBuilder
 import app.glose.domain.prompt.lengthLine
 import app.glose.domain.prompt.transcriptWordCount
@@ -19,6 +20,7 @@ data class SendToAiState(
 internal fun sendToAiState(
     recording: Recording?,
     segments: List<Segment>,
+    speakers: List<Speaker>,
     modes: List<Mode>,
     chosenModeId: Long?,
 ): SendToAiState {
@@ -32,8 +34,7 @@ internal fun sendToAiState(
     return SendToAiState(
         modes = modes.map { ModeChoice(it.id, it.name) },
         selectedModeId = mode.id,
-        // Speaker names arrive with M2; until then the request says "Speakers not identified."
-        preview = PromptBuilder.build(mode.template, recording.context, emptyList(), segments),
+        preview = PromptBuilder.build(mode.template, recording.context, speakers, segments),
         length = lengthLine(recording.durationMs, transcriptWordCount(segments)),
     )
 }

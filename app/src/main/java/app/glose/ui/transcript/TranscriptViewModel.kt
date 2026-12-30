@@ -6,6 +6,7 @@ import app.glose.data.AppFilesDir
 import app.glose.data.ModeRepository
 import app.glose.data.RecordingRepository
 import app.glose.data.SettingsRepository
+import app.glose.data.SpeakerRepository
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.recording.normaliseContext
 import app.glose.domain.recordings.recordingTitle
@@ -52,6 +53,7 @@ data class SegmentRow(
     val time: String,
     val text: String,
     val edited: Boolean,
+    val speaker: SpeakerLabel? = null,
 )
 
 data class TranscriptUiState(
@@ -75,6 +77,7 @@ data class TranscriptUiState(
     val vocabulary: String = "",
     val modes: List<ModeChoice> = emptyList(),
     val selectedModeId: Long = 0,
+    val speakers: List<SpeakerLabel> = emptyList(),
 )
 
 internal fun failureMessage(reason: String?): String =
@@ -97,6 +100,7 @@ class TranscriptViewModel
     @Inject
     constructor(
         private val recordings: RecordingRepository,
+        private val speakers: SpeakerRepository,
         modeRepository: ModeRepository,
         settingsRepository: SettingsRepository,
         private val scheduler: TranscriptionScheduler,
@@ -118,17 +122,25 @@ class TranscriptViewModel
                     if (id == null) {
                         flowOf(TranscriptUiState())
                     } else {
+                        val content =
+                            combine(
+                                recordings.observeRecording(id),
+                                recordings.observeSegments(id),
+                                speakers.observeSpeakers(id),
+                                ::Triple,
+                            )
                         combine(
-                            recordings.observeRecording(id),
-                            recordings.observeSegments(id),
+                            content,
                             modeRepository.observeModes(),
                             settingsRepository.settings,
                             playbackState,
-                        ) { recording, segments, modes, settings, playing ->
+                        ) { (recording, segments, speakerList), modes, settings, playing ->
                             if (recording == null) {
                                 TranscriptUiState(loading = false, missing = true)
                             } else {
                                 val locale = Locale.getDefault()
+                                val labels = speakerList.map(::speakerLabel)
+                                val byId = labels.associateBy { it.id }
                                 TranscriptUiState(
                                     loading = false,
                                     title = recordingTitle(recording, clock.zone, locale),
@@ -141,7 +153,15 @@ class TranscriptViewModel
                                     words = parseVocabulary(recording.vocabulary),
                                     segments =
                                         segments.map {
-                                            SegmentRow(it.id, it.startMs, it.endMs, formatElapsed(it.startMs), it.text, it.edited)
+                                            SegmentRow(
+                                                it.id,
+                                                it.startMs,
+                                                it.endMs,
+                                                formatElapsed(it.startMs),
+                                                it.text,
+                                                it.edited,
+                                                it.speakerId?.let(byId::get),
+                                            )
                                         },
                                     durationMs = recording.durationMs,
                                     positionMs = playing.positionMs,
@@ -151,6 +171,7 @@ class TranscriptViewModel
                                     vocabulary = recording.vocabulary,
                                     modes = modes.map { ModeChoice(it.id, it.name) },
                                     selectedModeId = recording.modeId,
+                                    speakers = labels,
                                 )
                             }
                         }.onStart { emit(TranscriptUiState()) }
@@ -167,10 +188,12 @@ class TranscriptViewModel
                         combine(
                             recordings.observeRecording(id),
                             recordings.observeSegments(id),
+                            speakers.observeSpeakers(id),
                             modeRepository.observeModes(),
                             sendModeId,
-                        ) { recording, segments, modes, chosen -> sendToAiState(recording, segments, modes, chosen) }
-                            .onStart { emit(SendToAiState()) }
+                        ) { recording, segments, speakerList, modes, chosen ->
+                            sendToAiState(recording, segments, speakerList, modes, chosen)
+                        }.onStart { emit(SendToAiState()) }
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SendToAiState())
 
@@ -280,7 +303,31 @@ class TranscriptViewModel
             viewModelScope.launch { recordings.delete(id) }
         }
 
-        fun shareText(): String = state.value.let { exportText(it.title, it.segments.map { row -> row.text }) }
+        fun onChangeSpeaker(
+            segment: SegmentRow,
+            speakerId: Long,
+        ) {
+            if (segment.speaker?.id == speakerId) return
+            viewModelScope.launch { speakers.setSegmentSpeaker(segment.id, speakerId) }
+        }
+
+        fun onSomeoneElse(segment: SegmentRow) {
+            val id = recordingId.value ?: return
+            viewModelScope.launch { speakers.addSpeakerForSegment(id, segment.id, segment.startMs) }
+        }
+
+        /** Plain paragraphs without speakers; "Name (role): text" lines when the recording has speakers. */
+        suspend fun shareText(): String {
+            val title = state.value.title
+            val id = recordingId.value ?: return title
+            val segments = recordings.getSegments(id)
+            val speakerList = speakers.getSpeakers(id)
+            return if (speakerList.isEmpty()) {
+                exportText(title, segments.map { it.text })
+            } else {
+                exportText(title, speakerList, segments)
+            }
+        }
 
         private companion object {
             const val TICK_MS = 50L

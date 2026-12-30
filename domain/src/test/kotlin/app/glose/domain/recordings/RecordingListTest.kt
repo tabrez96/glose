@@ -27,7 +27,8 @@ class RecordingListTest {
         vocabulary: String = "",
         status: RecordingStatus = RecordingStatus.READY,
         progress: Int = 0,
-    ) = Recording(id, createdAt, durationMs, "", context, modeId, vocabulary, status, progress, 0, null, SpeakerStatus.NONE)
+        speakerStatus: SpeakerStatus = SpeakerStatus.NONE,
+    ) = Recording(id, createdAt, durationMs, "", context, modeId, vocabulary, status, progress, 0, null, speakerStatus)
 
     @Test
     fun dateGroupBoundaries() {
@@ -51,6 +52,42 @@ class RecordingListTest {
         assertEquals("Tue 8 Dec, 14:02", recordingTitle(recording(createdAt = created, context = null), zone, locale))
         assertEquals("Tue 8 Dec, 14:02", recordingTitle(recording(createdAt = created, context = "  "), zone, locale))
         assertEquals("Budget", recordingTitle(recording(context = "  Budget "), zone, locale))
+    }
+
+    private fun card(
+        r: Recording,
+        tally: SpeakerTally?,
+    ) = buildSections(
+        listOf(r),
+        mapOf(1L to "Learn"),
+        emptyMap(),
+        now,
+        zone,
+        locale,
+        speakerTallies = listOfNotNull(tally?.let { r.id to it }).toMap(),
+    ).single().cards.single()
+
+    @Test
+    fun metaShowsSpeakerCount() {
+        assertEquals("10:15 · 48 min · Learn · 1 speaker", card(recording(), SpeakerTally(1, 0)).meta)
+        assertEquals("10:15 · 48 min · Learn · 2 speakers", card(recording(), SpeakerTally(2, 0)).meta)
+        assertEquals("10:15 · 48 min · Learn", card(recording(), null).meta)
+    }
+
+    @Test
+    fun newVoicesOnlyForReadyNeedsNames() {
+        val needs = SpeakerStatus.NEEDS_NAMES
+        assertEquals(2, card(recording(speakerStatus = needs), SpeakerTally(3, 2)).newVoices)
+        assertEquals(0, card(recording(speakerStatus = SpeakerStatus.NAMED), SpeakerTally(3, 2)).newVoices)
+        assertEquals(0, card(recording(status = RecordingStatus.TRANSCRIBING, speakerStatus = needs), SpeakerTally(3, 2)).newVoices)
+        assertEquals(0, card(recording(speakerStatus = needs), SpeakerTally(3, 0)).newVoices)
+        assertEquals(0, card(recording(speakerStatus = needs), null).newVoices)
+    }
+
+    @Test
+    fun newVoicesText() {
+        assertEquals("Name 1 new voice", newVoicesText(1))
+        assertEquals("Name 3 new voices", newVoicesText(3))
     }
 
     @Test

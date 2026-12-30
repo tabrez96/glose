@@ -4,8 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.glose.data.ModeRepository
 import app.glose.data.RecordingRepository
+import app.glose.data.SpeakerRepository
+import app.glose.domain.model.Mode
+import app.glose.domain.model.Recording
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.recordings.RecordingSection
+import app.glose.domain.recordings.SpeakerTally
 import app.glose.domain.recordings.buildSections
 import app.glose.domain.recordings.excerpt
 import app.glose.domain.vocabulary.parseVocabulary
@@ -34,15 +38,20 @@ class RecordingsViewModel
     constructor(
         private val recordingRepository: RecordingRepository,
         private val modeRepository: ModeRepository,
+        private val speakerRepository: SpeakerRepository,
         private val clock: Clock,
     ) : ViewModel() {
         private val query = MutableStateFlow("")
 
         @OptIn(ExperimentalCoroutinesApi::class)
         val state: StateFlow<RecordingsUiState> =
-            combine(recordingRepository.observeRecordings(), modeRepository.observeModes(), query) { r, m, q ->
-                Triple(r, m, q)
-            }.mapLatest { (recordings, modes, q) ->
+            combine(
+                recordingRepository.observeRecordings(),
+                modeRepository.observeModes(),
+                speakerRepository.observeTallies(),
+                query,
+                ::Inputs,
+            ).mapLatest { (recordings, modes, tallies, q) ->
                 val matches = if (q.isBlank()) emptySet() else recordingRepository.recordingIdsWithText(q.trim())
                 val excerpts =
                     recordings
@@ -65,6 +74,7 @@ class RecordingsViewModel
                             Locale.getDefault(),
                             q,
                             matches,
+                            speakerTallies = tallies,
                         ),
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecordingsUiState())
@@ -73,3 +83,10 @@ class RecordingsViewModel
             query.value = value
         }
     }
+
+private data class Inputs(
+    val recordings: List<Recording>,
+    val modes: List<Mode>,
+    val tallies: Map<Long, SpeakerTally>,
+    val query: String,
+)
