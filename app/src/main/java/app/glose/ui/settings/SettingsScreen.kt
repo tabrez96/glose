@@ -58,6 +58,7 @@ fun SettingsRoute(
     onOpenMode: (Long) -> Unit,
     onNewMode: () -> Unit,
     onOpenPeople: () -> Unit,
+    onOpenApiKeys: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     var sheet by rememberSaveable { mutableStateOf<SettingsSheet?>(null) }
@@ -70,6 +71,7 @@ fun SettingsRoute(
         onConsentReminderChange = viewModel::onConsentReminderChange,
         onOpenOneTap = { sheet = SettingsSheet.ONE_TAP },
         onOpenPeople = onOpenPeople,
+        onOpenApiKeys = onOpenApiKeys,
     )
     sheet?.let { open ->
         GloseBottomSheet(onDismissRequest = { sheet = null }) {
@@ -109,6 +111,7 @@ fun SettingsScreen(
     onConsentReminderChange: (Boolean) -> Unit,
     onOpenOneTap: () -> Unit,
     onOpenPeople: () -> Unit,
+    onOpenApiKeys: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = GloseTheme.colors
@@ -184,7 +187,19 @@ fun SettingsScreen(
             onClick = onOpenPeople,
         )
         Text(
-            "Audio, transcripts and voices stay on this phone. The only download is the speech model.",
+            "Audio, transcripts and voices stay on this phone unless you send a request with your own key. The only download is the speech model.",
+            Modifier.padding(top = 8.dp),
+            style = type.bodySmall,
+            color = colors.muted,
+        )
+        SectionLabel("AI answers")
+        SettingsRow(
+            title = "Your API keys",
+            subtitle = state.aiKeysSummary,
+            onClick = onOpenApiKeys,
+        )
+        Text(
+            "Optional. Send requests straight to Claude or OpenAI with your own key.",
             Modifier.padding(top = 8.dp, bottom = 24.dp),
             style = type.bodySmall,
             color = colors.muted,

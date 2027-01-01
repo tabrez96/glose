@@ -28,12 +28,16 @@ object Routes {
     const val TRANSCRIPT = "transcript/{recordingId}" // S04
     const val SPEAKERS = "speakers/{recordingId}" // S08
     const val MODE_EDITOR = "modes/{modeId}" // S06
+    const val API_KEYS = "api-keys" // S12
+    const val ANSWER = "answers/{answerId}" // S13
 
     fun transcript(id: Long) = "transcript/$id"
 
     fun speakers(id: Long) = "speakers/$id"
 
     fun modeEditor(id: Long) = "modes/$id"
+
+    fun answer(id: Long) = "answers/$id"
 
     fun newMode() = modeEditor(0L) // 0: S06 opens empty, as a new mode
 }
@@ -67,13 +71,20 @@ fun GloseApp(
         recordingId: Long,
         onBack: () -> Unit,
         onNameSpeakers: (Long) -> Unit,
-    ) -> Unit = { _, onBack, _ -> PlaceholderScreen("Transcript", onBack) },
+        onOpenAnswer: (Long) -> Unit,
+        onOpenApiKeys: () -> Unit,
+    ) -> Unit = { _, onBack, _, _, _ -> PlaceholderScreen("Transcript", onBack) },
     settings: @Composable (
         onOpenMode: (Long) -> Unit,
         onNewMode: () -> Unit,
         onOpenPeople: () -> Unit,
-    ) -> Unit = { _, _, _ -> PlaceholderScreen("Settings") },
+        onOpenApiKeys: () -> Unit,
+    ) -> Unit = { _, _, _, _ -> PlaceholderScreen("Settings") },
     modeEditor: @Composable (modeId: Long, onBack: () -> Unit) -> Unit = { _, onBack -> PlaceholderScreen("Mode", onBack) },
+    apiKeys: @Composable (onBack: () -> Unit) -> Unit = { PlaceholderScreen("Your API keys", it) },
+    answer: @Composable (answerId: Long, onBack: () -> Unit, onOpenApiKeys: () -> Unit) -> Unit = { _, onBack, _ ->
+        PlaceholderScreen("Answer", onBack)
+    },
     startDestination: String = Routes.RECORDINGS,
     navController: NavHostController = rememberNavController(),
 ) {
@@ -122,6 +133,7 @@ fun GloseApp(
                     { navController.navigate(Routes.modeEditor(it)) },
                     { navController.navigate(Routes.newMode()) },
                     { selectTab(Routes.PEOPLE) },
+                    { navController.navigate(Routes.API_KEYS) },
                 )
             }
             composable(Routes.RECORDING) {
@@ -137,10 +149,20 @@ fun GloseApp(
             }
             composable(Routes.MIC_DENIED) { MicDeniedScreen(back) }
             composable(Routes.TRANSCRIPT, listOf(navArgument("recordingId") { type = NavType.LongType })) { entry ->
-                transcript(entry.arguments?.getLong("recordingId") ?: 0L, back) { id -> navController.navigate(Routes.speakers(id)) }
+                transcript(
+                    entry.arguments?.getLong("recordingId") ?: 0L,
+                    back,
+                    { id -> navController.navigate(Routes.speakers(id)) },
+                    { id -> navController.navigate(Routes.answer(id)) },
+                    { navController.navigate(Routes.API_KEYS) },
+                )
             }
             composable(Routes.SPEAKERS, listOf(navArgument("recordingId") { type = NavType.LongType })) {
                 PlaceholderScreen("Name speakers", back)
+            }
+            composable(Routes.API_KEYS) { apiKeys(back) }
+            composable(Routes.ANSWER, listOf(navArgument("answerId") { type = NavType.LongType })) { entry ->
+                answer(entry.arguments?.getLong("answerId") ?: 0L, back) { navController.navigate(Routes.API_KEYS) }
             }
             composable(Routes.MODE_EDITOR, listOf(navArgument("modeId") { type = NavType.LongType })) { entry ->
                 modeEditor(entry.arguments?.getLong("modeId") ?: 0L, back)

@@ -7,6 +7,13 @@ import app.glose.data.ModeRepository
 import app.glose.data.RecordingRepository
 import app.glose.data.SettingsRepository
 import app.glose.data.SpeakerRepository
+import app.glose.data.ai.AiAnswerRepository
+import app.glose.data.ai.ApiKeyStore
+import app.glose.domain.ai.AiAnswer
+import app.glose.domain.ai.AiAnswerStatus
+import app.glose.domain.ai.AiProvider
+import app.glose.domain.ai.answerTime
+import app.glose.domain.ai.answersCountText
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.recording.normaliseContext
 import app.glose.domain.recordings.recordingTitle
@@ -40,6 +47,8 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.IOException
 import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Provider
@@ -78,7 +87,28 @@ data class TranscriptUiState(
     val modes: List<ModeChoice> = emptyList(),
     val selectedModeId: Long = 0,
     val speakers: List<SpeakerLabel> = emptyList(),
+    val answers: AnswersSummary? = null,
 )
+
+/** The S04 card: how many answers are kept, and the newest to open. */
+data class AnswersSummary(
+    val title: String,
+    val latestId: Long,
+    val latest: String,
+)
+
+/** Failed attempts are not answers; null when there is nothing to show. */
+internal fun answersSummary(
+    answers: List<AiAnswer>,
+    now: Instant,
+    zone: ZoneId,
+    locale: Locale,
+): AnswersSummary? {
+    val kept = answers.filter { it.status != AiAnswerStatus.FAILED }
+    val latest = kept.firstOrNull() ?: return null
+    val time = if (latest.status == AiAnswerStatus.SENDING) "sending now" else answerTime(latest.createdAt, now, zone, locale)
+    return AnswersSummary(answersCountText(kept.size), latest.id, "Latest: ${latest.provider.displayName}, ${latest.modeName}, $time")
+}
 
 internal fun failureMessage(reason: String?): String =
     when (reason) {
@@ -107,6 +137,8 @@ class TranscriptViewModel
         private val players: Provider<AudioPlayer>,
         @param:AppFilesDir private val filesDir: File,
         private val clock: Clock,
+        private val answers: AiAnswerRepository,
+        private val apiKeys: ApiKeyStore,
     ) : ViewModel() {
         private val recordingId = MutableStateFlow<Long?>(null)
         private val playbackState = MutableStateFlow(PlaybackState())
@@ -134,7 +166,8 @@ class TranscriptViewModel
                             modeRepository.observeModes(),
                             settingsRepository.settings,
                             playbackState,
-                        ) { (recording, segments, speakerList), modes, settings, playing ->
+                            answers.observeForRecording(id),
+                        ) { (recording, segments, speakerList), modes, settings, playing, answerList ->
                             if (recording == null) {
                                 TranscriptUiState(loading = false, missing = true)
                             } else {
@@ -172,6 +205,7 @@ class TranscriptViewModel
                                     modes = modes.map { ModeChoice(it.id, it.name) },
                                     selectedModeId = recording.modeId,
                                     speakers = labels,
+                                    answers = answersSummary(answerList, clock.instant(), clock.zone, locale),
                                 )
                             }
                         }.onStart { emit(TranscriptUiState()) }
@@ -186,14 +220,17 @@ class TranscriptViewModel
                         flowOf(SendToAiState())
                     } else {
                         combine(
-                            recordings.observeRecording(id),
-                            recordings.observeSegments(id),
-                            speakers.observeSpeakers(id),
-                            modeRepository.observeModes(),
-                            sendModeId,
-                        ) { recording, segments, speakerList, modes, chosen ->
-                            sendToAiState(recording, segments, speakerList, modes, chosen)
-                        }.onStart { emit(SendToAiState()) }
+                            combine(
+                                recordings.observeRecording(id),
+                                recordings.observeSegments(id),
+                                speakers.observeSpeakers(id),
+                                modeRepository.observeModes(),
+                                sendModeId,
+                            ) { recording, segments, speakerList, modes, chosen ->
+                                sendToAiState(recording, segments, speakerList, modes, chosen)
+                            },
+                            apiKeys.observe(),
+                        ) { state, providers -> state.copy(providers = providers) }.onStart { emit(SendToAiState()) }
                     }
                 }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SendToAiState())
 
@@ -205,6 +242,28 @@ class TranscriptViewModel
         /** Applies to the request only; the recording keeps its saved mode. */
         fun onSendModeSelected(id: Long) {
             sendModeId.value = id
+        }
+
+        /**
+         * Sends the request shown in the sheet. Only called from the Send button; the answer screen takes over from here.
+         * If the sheet is closed before the request is saved, nothing is sent.
+         */
+        fun onSend(
+            provider: AiProvider,
+            onSent: (Long) -> Unit,
+        ) {
+            val id = recordingId.value ?: return
+            val sheet = sendToAi.value
+            if (sheet.preview.isEmpty()) return
+            val modeName =
+                sheet.modes
+                    .firstOrNull { it.id == sheet.selectedModeId }
+                    ?.name
+                    .orEmpty()
+            viewModelScope.launch {
+                apiKeys.confirmSend(provider)
+                onSent(answers.send(id, provider, modeName, sheet.preview))
+            }
         }
 
         fun load(id: Long) {

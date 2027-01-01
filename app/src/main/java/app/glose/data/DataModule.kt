@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.room.Room
 import androidx.work.WorkManager
+import app.glose.data.db.AiAnswerDao
 import app.glose.data.db.GloseDatabase
 import app.glose.data.db.ModeDao
 import app.glose.data.db.RecordingDao
@@ -57,6 +58,9 @@ object DataModule {
 
     @Provides
     fun speakerDao(db: GloseDatabase): SpeakerDao = db.speakerDao()
+
+    @Provides
+    fun aiAnswerDao(db: GloseDatabase): AiAnswerDao = db.aiAnswerDao()
 
     @Provides
     @AppFilesDir
