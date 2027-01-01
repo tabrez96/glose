@@ -10,7 +10,15 @@ import app.glose.data.ModeRepository
 import app.glose.data.RecordingRepository
 import app.glose.data.SettingsRepository
 import app.glose.data.SpeakerRepository
+import app.glose.data.ai.AiAnswerRepository
+import app.glose.data.ai.AiResult
+import app.glose.data.ai.ApiKeyStore
+import app.glose.data.ai.FakeAiClient
+import app.glose.data.ai.FakeKeyCipher
 import app.glose.data.db.GloseDatabase
+import app.glose.domain.ai.AiAnswer
+import app.glose.domain.ai.AiAnswerStatus
+import app.glose.domain.ai.AiProvider
 import app.glose.domain.model.Recording
 import app.glose.domain.model.RecordingStatus
 import app.glose.domain.model.Segment
@@ -18,6 +26,7 @@ import app.glose.domain.prompt.PromptBuilder
 import app.glose.domain.speakers.SpeakerCluster
 import app.glose.playback.FakeAudioPlayer
 import app.glose.recording.FakeScheduler
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -47,6 +56,7 @@ import java.io.File
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Locale
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -59,6 +69,9 @@ class TranscriptViewModelTest {
     private lateinit var speakers: SpeakerRepository
     private lateinit var modes: ModeRepository
     private lateinit var settings: SettingsRepository
+    private lateinit var keys: ApiKeyStore
+    private val aiClient = FakeAiClient()
+    private lateinit var aiAnswers: AiAnswerRepository
     private val scheduler = FakeScheduler()
     private val player = FakeAudioPlayer()
     private val scope = CoroutineScope(SupervisorJob())
@@ -77,6 +90,8 @@ class TranscriptViewModelTest {
         speakers = SpeakerRepository(db.speakerDao())
         modes = ModeRepository(db.modeDao())
         settings = SettingsRepository(PreferenceDataStoreFactory.create(scope = scope) { File(files.root, "settings.preferences_pb") })
+        keys = ApiKeyStore(PreferenceDataStoreFactory.create(scope = scope) { File(files.root, "keys.preferences_pb") }, FakeKeyCipher())
+        aiAnswers = AiAnswerRepository(db.aiAnswerDao(), keys, aiClient, scope, Clock.fixed(now, ZoneOffset.UTC))
     }
 
     @After
@@ -106,6 +121,8 @@ class TranscriptViewModelTest {
                         { player },
                         files.root,
                         Clock.fixed(now, ZoneOffset.UTC),
+                        aiAnswers,
+                        keys,
                     )
                 }
             },
@@ -376,4 +393,63 @@ class TranscriptViewModelTest {
             vm.loaded(id)
             assertEquals("Mortgage meeting\n\nPriya Nair (adviser): Hello LTV\nSpeaker 2: World", vm.shareText())
         }
+
+    @Test
+    fun sendSavesTheAnswerAndReportsItsId() =
+        runTest {
+            val id = recording()
+            keys.save(AiProvider.CLAUDE, "sk-ant-abcdefghijkl")
+            aiClient.reply = CompletableDeferred(AiResult.Answer("Explained"))
+            val vm = viewModel()
+            vm.load(id)
+            val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.sendToAi.collect {} }
+            eventually {
+                vm.sendToAi.value.preview
+                    .isNotEmpty() &&
+                    vm.sendToAi.value.providers
+                        .any { it.hasKey }
+            }
+            val sent = CompletableDeferred<Long>()
+            vm.onSend(AiProvider.CLAUDE) { sent.complete(it) }
+            val answerId = withContext(Dispatchers.Default) { withTimeout(5_000) { sent.await() } }
+            eventually { aiAnswers.observe(answerId).first()?.text == "Explained" }
+            assertEquals(vm.sendToAi.value.preview, aiClient.calls.single().prompt)
+            assertTrue(keys.config(AiProvider.CLAUDE).sendConfirmed)
+            collector.cancel()
+        }
+
+    @Test
+    fun nothingIsSentUntilSendIsCalled() =
+        runTest {
+            val id = recording()
+            keys.save(AiProvider.CLAUDE, "sk-ant-abcdefghijkl")
+            val vm = viewModel()
+            vm.load(id)
+            val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.sendToAi.collect {} }
+            eventually {
+                vm.sendToAi.value.providers
+                    .any { it.hasKey }
+            }
+            assertTrue(aiClient.calls.isEmpty())
+            collector.cancel()
+        }
+
+    @Test
+    fun answersSummaryCountsKeptAnswersAndNamesTheLatest() {
+        fun answer(
+            id: Long,
+            status: AiAnswerStatus,
+            at: String,
+        ) = AiAnswer(id, 1, AiProvider.CLAUDE, "Sonnet 5.5", "Learn", "r", null, status, null, Instant.parse(at).toEpochMilli())
+        val list =
+            listOf(
+                answer(3, AiAnswerStatus.FAILED, "2026-12-10T11:30:00Z"),
+                answer(2, AiAnswerStatus.DONE, "2026-12-10T10:52:00Z"),
+                answer(1, AiAnswerStatus.DONE, "2026-12-09T10:52:00Z"),
+            )
+        val summary = answersSummary(list, now, ZoneOffset.UTC, Locale.UK)
+        assertEquals(AnswersSummary("2 AI answers", 2, "Latest: Claude, Learn, today 10:52"), summary)
+        assertNull(answersSummary(list.take(1), now, ZoneOffset.UTC, Locale.UK))
+        assertNull(answersSummary(emptyList(), now, ZoneOffset.UTC, Locale.UK))
+    }
 }

@@ -1,6 +1,8 @@
 package app.glose.ui.settings
 
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.viewmodel.initializer
@@ -9,6 +11,8 @@ import androidx.room.Room
 import androidx.work.WorkManager
 import app.glose.data.ModeRepository
 import app.glose.data.SettingsRepository
+import app.glose.data.ai.ApiKeyStore
+import app.glose.data.ai.FakeKeyCipher
 import app.glose.data.db.GloseDatabase
 import app.glose.data.model.ModelDownloadWorker
 import app.glose.data.model.ModelRepository
@@ -68,6 +72,8 @@ class SettingsViewModelTest {
         Dispatchers.resetMain()
     }
 
+    private fun keys(store: DataStore<Preferences>) = ApiKeyStore(store, FakeKeyCipher())
+
     private class Fixture(
         val viewModel: SettingsViewModel,
         val settings: SettingsRepository,
@@ -83,7 +89,7 @@ class SettingsViewModelTest {
                 viewModelStore,
                 viewModelFactory {
                     initializer {
-                        SettingsViewModel(settings, ModeRepository(db.modeDao()), models, ModelSwitcher(settings, models))
+                        SettingsViewModel(settings, ModeRepository(db.modeDao()), models, ModelSwitcher(settings, models), keys(store))
                     }
                 },
             )[SettingsViewModel::class.java]
@@ -123,10 +129,15 @@ class SettingsViewModelTest {
     fun consentReminderChangeIsPersisted() =
         runTest {
             val f = fixture()
+            // Let the first reads finish before changing the setting, so the test doesn't race the view model's start-up.
+            f.viewModel.state.first { it.loaded }
             f.viewModel.onConsentReminderChange(false)
-            advanceUntilIdle()
-            val saved = f.settings.settings.first { !it.consentReminder }
-            assertFalse(saved.consentReminder)
+            f.viewModel.state.first { !it.consentReminder }
+            assertFalse(
+                f.settings.settings
+                    .first()
+                    .consentReminder,
+            )
         }
 
     @Test
@@ -183,7 +194,7 @@ class SettingsViewModelTest {
                 viewModelStore,
                 viewModelFactory {
                     initializer {
-                        SettingsViewModel(settings, ModeRepository(db.modeDao()), models, ModelSwitcher(settings, models))
+                        SettingsViewModel(settings, ModeRepository(db.modeDao()), models, ModelSwitcher(settings, models), keys(store))
                     }
                 },
             )[SettingsViewModel::class.java]

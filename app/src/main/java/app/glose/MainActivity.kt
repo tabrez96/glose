@@ -18,6 +18,10 @@ import androidx.navigation.compose.rememberNavController
 import app.glose.data.SettingsRepository
 import app.glose.ui.GloseApp
 import app.glose.ui.Routes
+import app.glose.ui.ai.AnswerRoute
+import app.glose.ui.ai.AnswerViewModel
+import app.glose.ui.ai.ApiKeysRoute
+import app.glose.ui.ai.ApiKeysViewModel
 import app.glose.ui.modes.ModeEditorRoute
 import app.glose.ui.modes.ModeEditorViewModel
 import app.glose.ui.recording.RecordStartHost
@@ -51,6 +55,8 @@ class MainActivity : ComponentActivity() {
     private val transcriptViewModel: TranscriptViewModel by viewModels()
     private val settingsViewModel: SettingsViewModel by viewModels()
     private val modeEditorViewModel: ModeEditorViewModel by viewModels()
+    private val apiKeysViewModel: ApiKeysViewModel by viewModels()
+    private val answerViewModel: AnswerViewModel by viewModels()
     private val openRecording = MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,11 +95,15 @@ class MainActivity : ComponentActivity() {
                         },
                         recording = { onClose -> RecordingRoute(recordingViewModel, onClose) },
                         welcome = { onDone -> WelcomeRoute(welcomeViewModel, onDone) },
-                        transcript = { id, onBack, onNameSpeakers -> TranscriptRoute(transcriptViewModel, id, onBack, onNameSpeakers) },
-                        settings = { onMode, onNew, onPeople ->
-                            SettingsRoute(settingsViewModel, onMode, onNew, onPeople)
+                        transcript = { id, onBack, onNameSpeakers, onOpenAnswer, onOpenApiKeys ->
+                            TranscriptRoute(transcriptViewModel, id, onBack, onNameSpeakers, onOpenAnswer, onOpenApiKeys)
+                        },
+                        settings = { onMode, onNew, onPeople, onApiKeys ->
+                            SettingsRoute(settingsViewModel, onMode, onNew, onPeople, onApiKeys)
                         },
                         modeEditor = { id, onBack -> ModeEditorRoute(modeEditorViewModel, id, onBack) },
+                        apiKeys = { onBack -> ApiKeysRoute(apiKeysViewModel, onBack) },
+                        answer = { id, onBack, onApiKeys -> AnswerRoute(answerViewModel, id, onBack, onApiKeys) },
                         startDestination = startDestination(done),
                         navController = navController,
                     )

@@ -7,7 +7,7 @@ Website: [dmi.tabrez.xyz/p/glose](https://dmi.tabrez.xyz/p/glose)
 
 ## What it does
 
-Glose is an Android app for people who sit in conversations full of unfamiliar words: specialist meetings, technical talks, advisers, medical appointments, a new job. It records the conversation, turns it into a transcript on your phone, lets you listen back to any line and see who said it, and then prepares a request you paste into your own AI app to have the jargon explained, the meeting summarised, or anything else you ask for. Audio, transcripts and voices never leave the phone; the only download is the speech model.
+Glose is an Android app for people who sit in conversations full of unfamiliar words: specialist meetings, technical talks, advisers, medical appointments, a new job. It records the conversation, turns it into a transcript on your phone, lets you listen back to any line and see who said it, and then prepares a request you paste into your own AI app to have the jargon explained, the meeting summarised, or anything else you ask for. Audio and voices never leave the phone. Transcripts stay there too, unless you choose to send a request to Claude or OpenAI with your own key: then that request, which includes transcript text, goes to the provider. Nothing is sent until you tap Send; the only download is the speech model.
 
 ## How to use it
 
@@ -125,6 +125,7 @@ Libraries beyond the stack named in the brief, listed so they are approved expli
 - Widgets: `./gradlew :app:testDebugUnitTest --tests 'app.glose.widget.*'` and `./gradlew :domain:test --tests 'app.glose.domain.widget.*'`
 - sherpa-onnx: `app/libs/sherpa-onnx-2.0.3.aar` is the published AAR from https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar, SHA-256 `4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50`. Check it with `sha256sum app/libs/sherpa-onnx-2.0.3.aar`.
 - Speakers: `./gradlew :app:testDebugUnitTest --tests 'app.glose.speakers.*'` and `./gradlew :domain:test --tests 'app.glose.domain.speakers.*'`
+- AI answers (your own key): `./gradlew :app:testDebugUnitTest --tests 'app.glose.data.ai.*' --tests 'app.glose.ui.ai.*'` and `./gradlew :domain:test --tests 'app.glose.domain.ai.*'`. Keys are encrypted with an Android Keystore AES-GCM key and nothing goes online until you tap Send.
 - Format: `./gradlew ktlintFormat` to fix, `./gradlew ktlintCheck` to check. C++: `$ANDROID_HOME/ndk/30.0.16248370/toolchains/llvm/prebuilt/linux-x86_64/bin/clang-format --dry-run --Werror whisper/src/main/cpp/*.cpp` (`-i` instead of `--dry-run --Werror` to fix)
 - Everything CI runs: `./gradlew ktlintCheck testDebugUnitTest verifyRoborazziDebug assembleDebug` plus the C++ check
 - Low-memory machines: prefix Gradle with `--no-daemon --max-workers=1 -Dorg.gradle.jvmargs=-Xmx1g`

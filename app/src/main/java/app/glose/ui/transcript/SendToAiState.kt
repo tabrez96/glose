@@ -1,5 +1,6 @@
 package app.glose.ui.transcript
 
+import app.glose.data.ai.ProviderConfig
 import app.glose.domain.model.Mode
 import app.glose.domain.model.Recording
 import app.glose.domain.model.Segment
@@ -14,6 +15,8 @@ data class SendToAiState(
     val selectedModeId: Long = 0,
     val preview: String = "",
     val length: String = "",
+    /** Both providers, with or without a key; filled in by the view model. */
+    val providers: List<ProviderConfig> = emptyList(),
 )
 
 /** The mode chosen in the sheet, else the recording's mode, else the default, else the first. */

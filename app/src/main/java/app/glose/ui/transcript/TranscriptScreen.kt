@@ -91,6 +91,8 @@ fun TranscriptRoute(
     recordingId: Long,
     onBack: () -> Unit,
     onNameSpeakers: (Long) -> Unit,
+    onOpenAnswer: (Long) -> Unit = {},
+    onOpenApiKeys: () -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -123,6 +125,7 @@ fun TranscriptRoute(
         onChangeSpeaker = viewModel::onChangeSpeaker,
         onSomeoneElse = viewModel::onSomeoneElse,
         onNameSpeakers = { onNameSpeakers(recordingId) },
+        onOpenAnswers = { state.answers?.let { onOpenAnswer(it.latestId) } },
         snackbarHostState = snackbarHostState,
     )
     if (sendingToAi) {
@@ -138,6 +141,14 @@ fun TranscriptRoute(
             },
             // Share keeps the sheet open, so a cancelled share returns to the preview.
             onShare = { text -> context.startActivity(Intent.createChooser(shareRequestIntent(text), null)) },
+            onSend = { provider ->
+                sendingToAi = false
+                viewModel.onSend(provider, onOpenAnswer)
+            },
+            onOpenApiKeys = {
+                sendingToAi = false
+                onOpenApiKeys()
+            },
         )
     }
 }
@@ -157,6 +168,7 @@ fun TranscriptScreen(
     onChangeSpeaker: (SegmentRow, Long) -> Unit = { _, _ -> },
     onSomeoneElse: (SegmentRow) -> Unit = {},
     onNameSpeakers: () -> Unit = {},
+    onOpenAnswers: () -> Unit = {},
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -172,7 +184,8 @@ fun TranscriptScreen(
     val listState = rememberLazyListState()
 
     // Items before the segments: the progress card and the "First part" label while transcribing.
-    val headerItemCount = if (transcribing) (if (state.segments.isEmpty()) 1 else 2) else 0
+    val showAnswers = state.answers != null && !failed
+    val headerItemCount = (if (transcribing) (if (state.segments.isEmpty()) 1 else 2) else 0) + (if (showAnswers) 1 else 0)
     LaunchedEffect(state.playingSegmentId) {
         val id = state.playingSegmentId ?: return@LaunchedEffect
         val index = headerItemCount + state.segments.indexOfFirst { it.id == id }
@@ -207,6 +220,7 @@ fun TranscriptScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(Spacing.CardGap),
             ) {
+                state.answers?.let { answers -> if (showAnswers) item { AnswersCard(answers, onOpenAnswers) } }
                 if (transcribing) {
                     item { ProgressCard(state) }
                     if (state.segments.isNotEmpty()) {
@@ -354,6 +368,23 @@ private fun TranscriptChips(
     ) {
         GloseChip(modeName)
         speakers.forEach { GloseChip(it.label) }
+    }
+}
+
+@Composable
+private fun AnswersCard(
+    answers: AnswersSummary,
+    onClick: () -> Unit,
+) {
+    val colors = GloseTheme.colors
+    GloseCard(Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("✦ ${answers.title}", style = MaterialTheme.typography.bodyLarge, color = colors.ink)
+                Text(answers.latest, style = MaterialTheme.typography.bodySmall, color = colors.muted)
+            }
+            Text("›", color = colors.muted, fontSize = 20.sp, modifier = Modifier.clearAndSetSemantics {})
+        }
     }
 }
 

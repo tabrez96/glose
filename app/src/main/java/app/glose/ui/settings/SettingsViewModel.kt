@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.glose.data.ModeRepository
 import app.glose.data.SettingsRepository
+import app.glose.data.ai.ApiKeyStore
+import app.glose.data.ai.ProviderConfig
 import app.glose.data.model.ModelRepository
 import app.glose.data.model.ModelSwitcher
 import app.glose.domain.model.Mode
@@ -32,6 +34,8 @@ data class SettingsUiState(
     val pendingStatus: ModelStatus? = null,
     val globalVocabulary: String = "",
     val consentReminder: Boolean = true,
+    /** "Claude: saved · OpenAI: not set" */
+    val aiKeysSummary: String = "",
     /** False until the stored settings have been read once. */
     val loaded: Boolean = false,
 )
@@ -44,6 +48,7 @@ class SettingsViewModel
         private val modeRepository: ModeRepository,
         private val modelRepository: ModelRepository,
         private val modelSwitcher: ModelSwitcher,
+        apiKeys: ApiKeyStore,
     ) : ViewModel() {
         /** The models travel with their statuses, so a model is never paired with another model's progress. */
         private data class Statuses(
@@ -67,7 +72,8 @@ class SettingsViewModel
                             pending?.let { modelRepository.status(it).onStart { emit(ModelStatus.Waiting) } } ?: flowOf(null),
                         ) { currentStatus, pendingStatus -> Statuses(current, currentStatus, pending, pendingStatus) }
                     },
-            ) { modes, settings, statuses ->
+                apiKeys.observe(),
+            ) { modes, settings, statuses, providers ->
                 SettingsUiState(
                     modes = modes,
                     speechModel = statuses.current,
@@ -76,6 +82,7 @@ class SettingsViewModel
                     pendingStatus = statuses.pendingStatus,
                     globalVocabulary = settings.globalVocabulary,
                     consentReminder = settings.consentReminder,
+                    aiKeysSummary = aiKeysSummary(providers),
                     loaded = true,
                 )
             }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState())
@@ -116,3 +123,6 @@ class SettingsViewModel
             viewModelScope.launch { settingsRepository.setGlobalVocabulary(text.trim()) }
         }
     }
+
+internal fun aiKeysSummary(providers: List<ProviderConfig>): String =
+    providers.joinToString(" · ") { "${it.provider.displayName}: ${if (it.hasKey) "saved" else "not set"}" }
